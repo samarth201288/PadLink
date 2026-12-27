@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070910">
+  <title>Shadow Clash — Arena of Shadows</title>
+  <link rel="stylesheet" href="/game-assets/style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "/game-assets/vendor/three/build/three.module.js",
+      "three/addons/": "/game-assets/vendor/three/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+<div id="app">
+  <canvas id="stage3d" aria-label="Shadow Clash 3D arena"></canvas>
+  <div id="vignette"></div>
+  <div id="letterTop" class="letterbox"></div>
+  <div id="letterBottom" class="letterbox"></div>
+  <div id="grain"></div>
+
+  <!-- ================= FIGHT HUD ================= -->
+  <div id="fightHud" class="hidden">
+    <div class="hud-top">
+      <div class="fighter-panel p1" id="panel1">
+        <div class="portrait"><span>影</span></div>
+        <div class="panel-main">
+          <div class="name-row">
+            <span class="p-tag">P1</span><span class="f-name" id="name1">KAZE</span><span class="p-sub" id="sub1">PLAYER 1</span>
+          </div>
+          <div class="health-shell">
+            <div class="health-ghost" id="ghost1"></div>
+            <div class="health-fill" id="hp1"></div>
+            <div class="health-shine"></div>
+            <div class="health-ticks"></div>
+          </div>
+          <div class="meter-row">
+            <div class="round-pips" id="pips1"><i></i><i></i></div>
+            <div class="shadow-meter" id="meter1" title="Shadow energy">
+              <div class="meter-fill" id="sf1"></div>
+              <div class="meter-cost"></div>
+              <span class="meter-label">SHADOW</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="timer-wrap">
+        <div class="round-label" id="roundLabel">FINAL DUEL</div>
+        <div class="timer" id="timer">2:00</div>
+        <div class="bestof" id="bestofLabel">ELIMINATE RONIN-9</div>
+      </div>
+
+      <div class="fighter-panel p2" id="panel2">
+        <div class="portrait"><span id="port2">機</span></div>
+        <div class="panel-main">
+          <div class="name-row">
+            <span class="f-name" id="name2">RONIN-9</span><span class="p-sub" id="sub2">CPU · WARRIOR</span><span class="p-tag">P2</span>
+          </div>
+          <div class="health-shell">
+            <div class="health-ghost" id="ghost2"></div>
+            <div class="health-fill" id="hp2"></div>
+            <div class="health-shine"></div>
+            <div class="health-ticks"></div>
+          </div>
+          <div class="meter-row">
+            <div class="shadow-meter" id="meter2" title="Shadow energy">
+              <div class="meter-fill" id="sf2"></div>
+              <div class="meter-cost"></div>
+              <span class="meter-label">SHADOW</span>
+            </div>
+            <div class="round-pips" id="pips2"><i></i><i></i></div>
+          </div>
+        </div>
+        <div class="portrait"><span>機</span></div>
+      </div>
+    </div>
+
+    <div class="combo p1 hidden" id="combo1"><span class="combo-num">0</span><span class="combo-word">HITS</span><span class="combo-dmg">0 DMG</span></div>
+    <div class="combo p2 hidden" id="combo2"><span class="combo-num">0</span><span class="combo-word">HITS</span><span class="combo-dmg">0 DMG</span></div>
+
+    <!-- 30-second control training card -->
+    <div class="tutorial-card hidden" id="tutorialCard">
+      <div class="tut-head">
+        <span class="tut-tag"><i></i> CONTROL TRAINING</span>
+        <span class="tut-time" id="tutTime">0:30</span>
+      </div>
+      <div class="tut-dots" id="tutDots"></div>
+      <div class="tut-prompt" id="tutPrompt"></div>
+      <div class="tut-hint" id="tutHint"></div>
+      <div class="tut-bar"><i id="tutBar"></i></div>
+    </div>
+
+    <div class="callout hidden" id="callout"><span id="calloutText"></span></div>
+    <button id="btnPause" class="hud-btn" title="Pause (Esc)" aria-label="Pause">❚❚</button>
+    <div class="hud-keys" id="hudKeys">ESC pause</div>
+  </div>
+
+  <!-- anime-style event banner -->
+  <div id="banner" class="hidden">
+    <div class="banner-glow"></div>
+    <div class="banner-small" id="bannerSmall"></div>
+    <div class="banner-big" id="bannerBig"></div>
+    <div class="banner-sub" id="bannerSub"></div>
+  </div>
+  <div id="hitFlash"></div>
+
+  <!-- ================= MAIN MENU ================= -->
+  <div id="menu" class="screen hidden">
+    <div class="menu-shade"></div>
+    <div class="menu-embers" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="menu-wrap">
+      <header class="menu-head">
+        <div class="brand">
+          <span class="brand-mark">影</span>
+          <div><b>PADLINK ORIGINAL</b><small>PHONE-CONTROLLED ARENA</small></div>
+        </div>
+        <div class="menu-tools">
+          <span class="season-pill"><i></i> ARENA OF SHADOWS</span>
+          <button id="btnSound" class="tool-btn" type="button">SOUND: ON</button>
+          <button id="btnFull" class="tool-btn" type="button">FULLSCREEN</button>
+        </div>
+      </header>
+
+      <main class="menu-main">
+        <section class="hero">
+          <span class="hero-kanji" aria-hidden="true">影</span>
+          <p class="eyebrow"><i></i><span>ENTER THE SHADOW ARENA</span><em>シャドウ・クラッシュ</em></p>
+          <h1 class="logo">SHADOW<span>CLASH</span></h1>
+          <p class="tagline">A realistic 3D fighting duel under a midnight moon. Learn the controls in 30 seconds, then break your rival with steel, shadow and precision.</p>
+
+          <div class="hero-facts" aria-hidden="true">
+            <span><b>3D</b> REALISTIC ARENA</span>
+            <span><b>200</b> HEALTH</span>
+            <span><b>2:00</b> ROUNDS</span>
+            <span><b>∞</b> TRAINING</span>
+          </div>
+
+          <div class="mode-list" role="menu" aria-label="Game modes">
+            <button class="mode-btn active" data-mode="single" type="button">
+              <kbd>1</kbd>
+              <div><b>SINGLE PLAYER</b><small>30s warm-up → eliminate RONIN-9 · 2:00 duel</small></div>
+              <i>›</i>
+            </button>
+            <button class="mode-btn" data-mode="multi" type="button">
+              <kbd>2</kbd>
+              <div><b>MULTIPLAYER</b><small>Local 1v1 · best of 3 rounds · 2:00 each</small></div>
+              <i>›</i>
+            </button>
+            <button class="mode-btn" data-mode="training" type="button">
+              <kbd>3</kbd>
+              <div><b>TRAINING</b><small>30s guided drill → endless free training</small></div>
+              <i>›</i>
+            </button>
+            <button class="mode-btn" data-mode="howto" type="button">
+              <kbd>4</kbd>
+              <div><b>HOW TO PLAY</b><small>Controls, move list &amp; phone setup</small></div>
+              <i>›</i>
+            </button>
+          </div>
+        </section>
+
+        <aside class="mode-card" id="modeCard">
+          <!-- SINGLE PLAYER -->
+          <div class="pane active" id="pane-single">
+            <div class="pane-tag"><i></i> MODE 01 · FINAL DUEL</div>
+            <h2>Single Player</h2>
+            <p class="pane-desc">A 30-second guided warm-up teaches you every control, then you face <b>RONIN-9</b> — a combat android with a reactor core and no mercy. The duel ends only when the android is eliminated.</p>
+            <div class="rival-card">
+              <div class="rival-art"><span>機</span><i></i></div>
+              <div class="rival-info">
+                <b>RONIN-9</b><small>Combat Android · Prototype Unit</small>
+                <div class="stat"><span>POWER</span><i style="--v:78%"></i></div>
+                <div class="stat"><span>SPEED</span><i style="--v:64%"></i></div>
+                <div class="stat"><span>ARMOR</span><i style="--v:88%"></i></div>
+              </div>
+            </div>
+            <div class="field-label">DIFFICULTY</div>
+            <div class="chips" id="diffChips">
+              <button type="button" data-diff="easy">NOVICE</button>
+              <button type="button" data-diff="normal" class="active">WARRIOR</button>
+              <button type="button" data-diff="hard">MASTER</button>
+            </div>
+            <p class="pane-note" id="diffNote">Balanced reactions and combos. A fair first fight.</p>
+            <ul class="pane-list">
+              <li><b>Warm-up</b> 30 seconds, guided step by step</li>
+              <li><b>Duel</b> One continuous fight · 2:00 round · 200 HP each</li>
+              <li><b>Overtime</b> Timer at 0:00? +1:00 is added, RONIN-9 keeps its damage</li>
+              <li><b>Second Wind</b> If KAZE falls, he rises again with full health</li>
+              <li><b>Victory</b> Only when RONIN-9 is eliminated</li>
+            </ul>
+            <div class="pad-join" id="singlePad">
+              <div class="qr-tile"><img id="qrSingle" alt="QR code — scan with your phone to open the controller" width="82" height="82"></div>
+              <div class="pad-join-info">
+                <div class="join-head"><span class="dot" id="singleDot"></span><b>PHONE CONTROLLER</b><small id="singleName">No phone</small></div>
+                <code id="singleUrl" title="Phone controller address">/</code>
+                <p>Scan the QR with your phone camera, or type this address in the phone browser. The keyboard still works too.</p>
+              </div>
+            </div>
+            <button class="cta" id="startSingle" type="button"><span>START DUEL</span><i>▶</i></button>
+          </div>
+
+          <!-- MULTIPLAYER -->
+          <div class="pane" id="pane-multi">
+            <div class="pane-tag"><i></i> MODE 02 · LOCAL VERSUS</div>
+            <h2>Multiplayer <em>1 v 1</em></h2>
+            <p class="pane-desc">Two fighters, one screen. Each player uses a phone as a controller — or the keyboard. 2:00 rounds, 200 HP each. First to win two rounds takes the match.</p>
+            <div class="join-grid">
+              <div class="join-card p1">
+                <div class="join-head"><span class="dot" id="joinDot1"></span><b>PLAYER 1</b><small id="joinName1">No phone</small></div>
+                <div class="qr-tile"><img id="qrPad1" alt="Player 1 phone controller QR code" width="72" height="72"></div>
+                <code id="joinUrl1" title="Player 1 phone controller address">/</code>
+                <p>Scan with phone 1, or type the address — normal PadLink controller</p>
+              </div>
+              <div class="join-card p2">
+                <div class="join-head"><span class="dot" id="joinDot2"></span><b>PLAYER 2</b><small id="joinName2">No phone</small></div>
+                <div class="qr-tile"><img id="qrPad2" alt="Player 2 phone controller QR code" width="72" height="72"></div>
+                <code id="joinUrl2" title="Player 2 phone controller address">/pad2</code>
+                <p>Scan with phone 2, or type the address — joins as Player 2</p>
+              </div>
+            </div>
+            <div class="vs-keys">
+              <div><b>P1 keyboard</b><span><kbd>A</kbd><kbd>D</kbd> move · <kbd>W</kbd> jump · <kbd>S</kbd> crouch · <kbd>J</kbd> punch · <kbd>K</kbd> kick · <kbd>L</kbd> heavy · <kbd>I</kbd> blast · <kbd>Space</kbd> dash · <kbd>Shift</kbd> guard</span></div>
+              <div><b>P2 keyboard</b><span><kbd>←</kbd><kbd>→</kbd> move · <kbd>↑</kbd> jump · <kbd>↓</kbd> crouch · <kbd>,</kbd> punch · <kbd>.</kbd> kick · <kbd>/</kbd> heavy · <kbd>;</kbd> blast · <kbd>'</kbd> dash · <kbd>R-Shift</kbd> guard</span></div>
+            </div>
+            <p class="pane-note">A phone takes over its player as soon as it sends input. Both keyboard layouts always work as a fallback. When the clock hits 0:00, the healthier fighter wins the round.</p>
+            <button class="cta" id="startMulti" type="button"><span>START 1V1 MATCH</span><i>▶</i></button>
+          </div>
+
+          <!-- TRAINING -->
+          <div class="pane" id="pane-training">
+            <div class="pane-tag"><i></i> MODE 03 · DOJO</div>
+            <h2>Control Training</h2>
+            <p class="pane-desc">A focused 30-second drill. Follow the prompts — move, jump, strike, guard, dash and fire a Shadow Blast — then keep sparring for as long as you like in <b>endless free training</b>.</p>
+            <div class="training-steps">
+              <span>MOVE</span><span>JUMP</span><span>PUNCH</span><span>KICK</span><span>HEAVY</span><span>GUARD</span><span>SHADOW BLAST</span><span>DASH</span>
+            </div>
+            <ul class="pane-list">
+              <li><b>Lesson</b> 30 seconds · 8 guided actions · finish early by clearing them all</li>
+              <li><b>Free Training</b> Unlimited time after the lesson — RONIN-9 becomes your sparring partner and recovers after every beating</li>
+              <li><b>No Game Over</b> The clock disappears and the session never ends on its own</li>
+              <li><b>Exit</b> Press <kbd>Esc</kbd> or the pause button whenever you are done</li>
+            </ul>
+            <div class="pad-join" id="trainPad">
+              <div class="qr-tile"><img id="qrTrain" alt="QR code — scan with your phone to open the controller" width="82" height="82"></div>
+              <div class="pad-join-info">
+                <div class="join-head"><span class="dot" id="trainDot"></span><b>PHONE CONTROLLER</b><small id="trainName">No phone</small></div>
+                <code id="trainUrl" title="Phone controller address">/</code>
+                <p>Scan the QR with your phone camera, or type this address in the phone browser. The keyboard still works too.</p>
+              </div>
+            </div>
+            <button class="cta" id="startTraining" type="button"><span>START TRAINING</span><i>▶</i></button>
+          </div>
+        </aside>
+      </main>
+
+      <footer class="menu-foot">
+        <div class="pad-status" id="menuPadStatus"><span class="dot"></span><span id="menuPadText">Looking for controllers…</span></div>
+        <div class="menu-hint"><kbd>Enter</kbd> start selected · <kbd>Esc</kbd> back · Best played with sound on</div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ================= LOADING ================= -->
+  <div id="loading" class="screen">
+    <div class="loader">
+      <div class="loader-mark">影</div>
+      <p>FORGING THE ARENA</p>
+      <div class="loader-bar"><i></i></div>
+    </div>
+  </div>
+
+  <!-- ================= PAUSE ================= -->
+  <div id="pause" class="modal hidden" role="dialog" aria-modal="true" aria-label="Paused">
+    <div class="modal-card small">
+      <div class="modal-tag" id="pauseTag">MATCH PAUSED</div>
+      <h2 id="pauseTitle">Take a breath.</h2>
+      <div class="modal-actions">
+        <button class="cta" id="btnResume" type="button"><span>RESUME</span><i>▶</i></button>
+        <button class="ghost-btn" id="btnRestart" type="button">RESTART MATCH</button>
+        <button class="ghost-btn" id="btnPauseHelp" type="button">CONTROLS</button>
+        <button class="ghost-btn danger" id="btnQuit" type="button">QUIT TO MENU</button>
+      </div>
+      <div class="pad-join pause-join" id="pausePad">
+        <div class="qr-tile"><img id="qrPause" alt="QR code — scan with your phone to open the controller" width="76" height="76"></div>
+        <div class="pad-join-info">
+          <div class="join-head"><span class="dot" id="pauseDot"></span><b>PHONE CONTROLLER</b><small id="pauseName">No phone</small></div>
+          <code id="pauseUrl" title="Phone controller address">/</code>
+          <p>Scan with your phone camera to switch to the phone controller — phone 1 plays KAZE. Keyboard still works.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= RESULTS ================= -->
+  <div id="results" class="modal hidden" role="dialog" aria-modal="true" aria-label="Match results">
+    <div class="modal-card">
+      <div class="modal-tag" id="resultTag">MATCH COMPLETE</div>
+      <h2 class="result-title" id="resultTitle">PLAYER 1 WINS</h2>
+      <p class="result-sub" id="resultSub">Flawless shadow mastery.</p>
+      <div class="result-stats" id="resultStats"></div>
+      <div class="modal-actions row">
+        <button class="cta" id="btnRematch" type="button"><span>REMATCH</span><i>▶</i></button>
+        <button class="ghost-btn" id="btnResultsMenu" type="button">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= CONTROLS / HOW TO PLAY ================= -->
+  <div id="howto" class="modal hidden" role="dialog" aria-modal="true" aria-label="How to play">
+    <div class="modal-card wide">
+      <button class="close-btn" id="btnHowClose" type="button" aria-label="Close">✕</button>
+      <div class="modal-tag">FIELD MANUAL</div>
+      <h2>How to play</h2>
+      <div class="howto-grid">
+        <section>
+          <h3>Phone controller</h3>
+          <div class="move-row"><kbd class="stick">LS</kbd><div><b>Move</b><span>Left / right to walk, up to jump, down to crouch</span></div></div>
+          <div class="move-row"><kbd class="btn a">A</kbd><div><b>Punch</b><span>Tap 3 times for the Three-Fang combo</span></div></div>
+          <div class="move-row"><kbd class="btn b">B</kbd><div><b>Kick</b><span>Longer reach. Hold ↓ + B for a sweeping knockdown</span></div></div>
+          <div class="move-row"><kbd class="btn x">X</kbd><div><b>Shadow Breaker</b><span>Slow heavy launcher. Huge damage, crushes guard</span></div></div>
+          <div class="move-row"><kbd class="btn y">Y</kbd><div><b>Shadow Blast</b><span>Fires a shadow projectile with 35+ energy (refills from hits)</span></div></div>
+          <div class="move-row"><kbd class="btn lt">LT</kbd><kbd class="btn lb">LB</kbd><div><b>Guard</b><span>Hold to block. Guard meter breaks if you turtle too long</span></div></div>
+          <div class="move-row"><kbd class="btn rt">RT</kbd><kbd class="btn rb">RB</kbd><div><b>Shadow Dash</b><span>Quick evasive step. Hold a direction for forward / back dash</span></div></div>
+          <h3>Game modes</h3>
+          <p class="howto-text"><b>Single Player:</b> 30s warm-up, then one continuous duel with 2:00 on the clock and 200 HP each. If time runs out, overtime is added and RONIN-9 keeps its damage. If KAZE falls, Second Wind restores his health. Victory comes only when RONIN-9 is eliminated.</p>
+          <p class="howto-text"><b>Training:</b> 30s guided drill, then endless free practice — press <kbd>Esc</kbd> to exit. <b>Multiplayer:</b> local 1v1, best of 3 rounds of 2:00; when time runs out the healthier fighter wins the round.</p>
+          <h3>Tips</h3>
+          <p class="howto-text">Guard chips a little health — block the kick, then punish the recovery. Shadow Blast costs 35 energy; whiffing it leaves you open. A fully charged shadow meter makes your fighter glow — spend it before it goes to waste.</p>
+        </section>
+        <section>
+          <h3>Keyboard</h3>
+          <div class="keys-table">
+            <div class="keys-col"><b>PLAYER 1</b>
+              <p><kbd>A</kbd><kbd>D</kbd> move · <kbd>W</kbd> jump · <kbd>S</kbd> crouch</p>
+              <p><kbd>J</kbd> punch · <kbd>K</kbd> kick · <kbd>L</kbd> heavy · <kbd>I</kbd> blast</p>
+              <p><kbd>Space</kbd> dash · <kbd>L-Shift</kbd> guard</p>
+            </div>
+            <div class="keys-col"><b>PLAYER 2</b>
+              <p><kbd>←</kbd><kbd>→</kbd> move · <kbd>↑</kbd> jump · <kbd>↓</kbd> crouch</p>
+              <p><kbd>,</kbd> punch · <kbd>.</kbd> kick · <kbd>/</kbd> heavy · <kbd>;</kbd> blast</p>
+              <p><kbd>'</kbd> dash · <kbd>R-Shift</kbd> guard</p>
+            </div>
+          </div>
+          <h3>PC controllers (USB / 2.4 GHz dongle)</h3>
+          <p class="howto-text">Plug in one or two PC gamepads — Xbox-style XInput pads, or 2.4 GHz dongle receivers such as <b>Twin USB Joystick</b> — turn them on, then press any button once on this page. The first pad that is used becomes <b>Player 1</b> and the second <b>Player 2</b>. They use the same actions as the phone pad (A punch, B kick, X Shadow Breaker, Y Shadow Blast, LT/LB guard, RT/RB dash, Start pause / resume). Phones and keyboards keep working as before.</p>
+          <h3>Phone controller setup</h3>
+          <p class="howto-text">Every mode shows a <b>QR code</b> and the <b>IP address</b> of the phone controller on the PC screen — scan the QR with your phone camera or type the address into the phone browser. In Single Player and Training, phone 1 is your controller. In Multiplayer, phone 1 opens the normal PadLink page and phone 2 scans the <code>/pad2</code> code. Keep this game page open on the PC; both phones must be on the same Wi-Fi as the PC.</p>
+          <h3>Combo starters</h3>
+          <div class="combo-list">
+            <span><kbd>A</kbd><kbd>A</kbd><kbd>A</kbd> Three-Fang</span>
+            <span><kbd>A</kbd><kbd>A</kbd><kbd>X</kbd> Shadow Breaker</span>
+            <span><kbd>↓</kbd><kbd>B</kbd> Sweep</span>
+            <span><kbd>W</kbd><kbd>B</kbd> Dive Kick</span>
+            <span><kbd>Dash</kbd><kbd>A</kbd> Shadow Ambush</span>
+          </div>
+        </section>
+      </div>
+      <div class="howto-foot"><button class="cta compact" id="btnHowDone" type="button"><span>GOT IT</span><i>✓</i></button></div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+</div>
+<script type="module" src="/game-assets/js/game.js"></script>
+</body>
+</html>

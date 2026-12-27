@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05070c">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PadLink">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>PadLink Controller</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0f16'/%3E%3Ccircle cx='20' cy='24' r='6' fill='%239bf00b'/%3E%3Ccircle cx='44' cy='40' r='6' fill='%2342b8ff'/%3E%3Crect x='26' y='37' width='12' height='4' rx='2' fill='%23e8edf5'/%3E%3Crect x='30' y='33' width='4' height='12' rx='2' fill='%23e8edf5'/%3E%3C/svg%3E">
+<link rel="manifest" href="/assets/manifest.json">
+<link rel="stylesheet" href="/assets/controller.css">
+</head>
+<body data-skin="xbox">
+
+<div id="bg-glow" aria-hidden="true"></div>
+<div id="bg-vignette" aria-hidden="true"></div>
+
+<!-- =====================================================================
+     STAGE (1440 x 720 design canvas, scaled to fit the screen)
+     ===================================================================== -->
+<div id="stage">
+
+  <!-- =================================================================
+       XBOX SERIES X CONTROLLER
+       ================================================================= -->
+  <div class="skin" id="skin-xbox" data-active="true">
+    <svg viewBox="0 0 1440 720" xmlns="http://www.w3.org/2000/svg" aria-label="Xbox controller">
+      <defs>
+        <path id="xb-body-path" d="M 720 110 C 628 110 536 120 456 142 C 380 162 306 188 250 228 C 180 280 122 368 102 462 C 84 556 106 644 176 694 C 230 728 312 716 368 664 C 414 624 456 606 540 600 C 600 596 660 598 720 604 C 780 598 840 596 900 600 C 984 606 1026 624 1072 664 C 1128 716 1210 728 1264 694 C 1334 644 1356 556 1338 462 C 1318 368 1260 280 1190 228 C 1134 188 1060 162 984 142 C 904 120 812 110 720 110 Z"/>
+        <clipPath id="xb-clip"><use href="#xb-body-path"/></clipPath>
+        <clipPath id="xb-clip-trig"><rect x="-96" y="-52" width="192" height="104" rx="38"/></clipPath>
+        <clipPath id="xb-logo-clip"><circle r="20"/></clipPath>
+        <filter id="xb-blur" x="-30%" y="-40%" width="160%" height="190%"><feGaussianBlur stdDeviation="22"/></filter>
+        <filter id="xb-shadow" x="-25%" y="-40%" width="150%" height="190%"><feGaussianBlur stdDeviation="7"/></filter>
+
+        <linearGradient id="xb-body" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#4c525e"/><stop offset="0.22" stop-color="#30353e"/>
+          <stop offset="0.6" stop-color="#1c1f25"/><stop offset="1" stop-color="#0c0e11"/>
+        </linearGradient>
+        <linearGradient id="xb-rim" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#aab5c5"/><stop offset="0.3" stop-color="#4a515d"/><stop offset="1" stop-color="#181b20"/>
+        </linearGradient>
+        <radialGradient id="xb-toplight" cx="0.5" cy="0.2" r="0.78">
+          <stop offset="0" stop-color="#ffffff" stop-opacity="0.24"/><stop offset="0.55" stop-color="#ffffff" stop-opacity="0.06"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="xb-grip-shade" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stop-color="#000000" stop-opacity="0.55"/><stop offset="0.7" stop-color="#000000" stop-opacity="0.25"/><stop offset="1" stop-color="#000000" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="xb-shoulder" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#545c6a"/><stop offset="0.45" stop-color="#2b3039"/><stop offset="1" stop-color="#121418"/>
+        </linearGradient>
+        <linearGradient id="xb-shoulder-rim" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#a8b2c0"/><stop offset="0.5" stop-color="#4b535f"/><stop offset="1" stop-color="#1d2128"/>
+        </linearGradient>
+        <linearGradient id="xb-trig-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#dcff5e" stop-opacity="0.92"/><stop offset="1" stop-color="#58b300" stop-opacity="0.65"/>
+        </linearGradient>
+        <linearGradient id="xb-sheen" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="xb-gloss" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff" stop-opacity="0.38"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+        </linearGradient>
+        <radialGradient id="xb-fade" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0.42" stop-color="#fff"/><stop offset="1" stop-color="#000"/>
+        </radialGradient>
+        <pattern id="xb-dots" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(18)">
+          <circle cx="5.5" cy="5.5" r="1.5" fill="#000" opacity="0.6"/>
+        </pattern>
+        <pattern id="xb-lines" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(-32)">
+          <rect x="0" y="0" width="12" height="2.2" fill="#ffffff" opacity="0.055"/>
+        </pattern>
+        <mask id="xb-grip-l"><ellipse cx="256" cy="592" rx="160" ry="120" fill="url(#xb-fade)"/></mask>
+        <mask id="xb-grip-r"><ellipse cx="1184" cy="592" rx="160" ry="120" fill="url(#xb-fade)"/></mask>
+
+        <radialGradient id="xb-face" cx="0.38" cy="0.28" r="0.92">
+          <stop offset="0" stop-color="#4a515e"/><stop offset="0.55" stop-color="#20242b"/><stop offset="1" stop-color="#0a0c0f"/>
+        </radialGradient>
+        <radialGradient id="xb-small-btn" cx="0.4" cy="0.25" r="1">
+          <stop offset="0" stop-color="#404754"/><stop offset="1" stop-color="#14171c"/>
+        </radialGradient>
+        <radialGradient id="xb-dpad-dish" cx="0.5" cy="0.35" r="0.8">
+          <stop offset="0" stop-color="#181b20"/><stop offset="1" stop-color="#07080b"/>
+        </radialGradient>
+        <linearGradient id="xb-arm" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#414855"/><stop offset="0.5" stop-color="#272c34"/><stop offset="1" stop-color="#171a1f"/>
+        </linearGradient>
+        <radialGradient id="xb-arm-center" cx="0.45" cy="0.35" r="0.9">
+          <stop offset="0" stop-color="#434a56"/><stop offset="1" stop-color="#1a1d22"/>
+        </radialGradient>
+        <linearGradient id="xb-ring-rim" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#606b7a"/><stop offset="0.5" stop-color="#2b3038"/><stop offset="1" stop-color="#15181c"/>
+        </linearGradient>
+        <radialGradient id="xb-well" cx="0.5" cy="0.38" r="0.75">
+          <stop offset="0" stop-color="#131519"/><stop offset="0.8" stop-color="#07080a"/><stop offset="1" stop-color="#020304"/>
+        </radialGradient>
+        <radialGradient id="xb-knob-rim" cx="0.4" cy="0.26" r="0.95">
+          <stop offset="0" stop-color="#525c69"/><stop offset="0.55" stop-color="#1f232a"/><stop offset="1" stop-color="#0a0b0e"/>
+        </radialGradient>
+        <radialGradient id="xb-knob-top" cx="0.42" cy="0.3" r="0.9">
+          <stop offset="0" stop-color="#39404b"/><stop offset="0.6" stop-color="#1f232a"/><stop offset="1" stop-color="#111317"/>
+        </radialGradient>
+        <radialGradient id="xb-knob-dimple" cx="0.5" cy="0.68" r="0.72">
+          <stop offset="0" stop-color="#090b0e"/><stop offset="0.62" stop-color="#14171c"/><stop offset="1" stop-color="#3d4551"/>
+        </radialGradient>
+        <radialGradient id="xb-guide-bg" cx="0.5" cy="0.28" r="0.95">
+          <stop offset="0" stop-color="#36462f"/><stop offset="1" stop-color="#0a0d0b"/>
+        </radialGradient>
+        <radialGradient id="xb-halo" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stop-color="#9bf00b" stop-opacity="0.5"/><stop offset="0.55" stop-color="#9bf00b" stop-opacity="0.17"/><stop offset="1" stop-color="#9bf00b" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+
+      <!-- body -->
+      <g class="decor" pointer-events="none">
+        <ellipse cx="720" cy="700" rx="560" ry="24" fill="#000" opacity="0.62" filter="url(#xb-blur)"/>
+        <use href="#xb-body-path" transform="translate(0 24)" fill="#000" opacity="0.62" filter="url(#xb-blur)"/>
+        <use href="#xb-body-path" fill="url(#xb-body)" stroke="url(#xb-rim)" stroke-width="5"/>
+        <g clip-path="url(#xb-clip)">
+          <!-- broad top light -->
+          <ellipse cx="720" cy="170" rx="590" ry="190" fill="url(#xb-toplight)"/>
+          <!-- rubberised grips: shade, micro-dots and direction ridges -->
+          <ellipse cx="256" cy="596" rx="196" ry="160" fill="url(#xb-grip-shade)"/>
+          <ellipse cx="1184" cy="596" rx="196" ry="160" fill="url(#xb-grip-shade)"/>
+          <rect x="60" y="420" width="420" height="330" fill="url(#xb-dots)" mask="url(#xb-grip-l)"/>
+          <rect x="960" y="420" width="420" height="330" fill="url(#xb-dots)" mask="url(#xb-grip-r)"/>
+          <rect x="60" y="420" width="420" height="330" fill="url(#xb-lines)" mask="url(#xb-grip-l)"/>
+          <rect x="960" y="420" width="420" height="330" fill="url(#xb-lines)" mask="url(#xb-grip-r)"/>
+          <!-- bottom inner shadow -->
+          <ellipse cx="720" cy="760" rx="630" ry="110" fill="#000" opacity="0.5" filter="url(#xb-blur)"/>
+          <!-- top sheen and specular edge -->
+          <path d="M 262 232 C 392 166 548 138 720 138 C 892 138 1048 166 1178 232" fill="none" stroke="url(#xb-sheen)" stroke-width="8" stroke-linecap="round" opacity="0.5"/>
+          <path d="M 330 196 C 450 156 580 142 720 142" fill="none" stroke="#fff" stroke-opacity="0.18" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M 1110 196 C 990 156 860 142 720 142" fill="none" stroke="#fff" stroke-opacity="0.10" stroke-width="2.6" stroke-linecap="round"/>
+          <!-- cool reflections on the flanks -->
+          <ellipse cx="152" cy="430" rx="54" ry="150" fill="#8fb7ff" opacity="0.06"/>
+          <ellipse cx="1288" cy="430" rx="54" ry="150" fill="#8fb7ff" opacity="0.06"/>
+          <!-- bottom glints -->
+          <ellipse cx="256" cy="632" rx="48" ry="15" fill="#fff" opacity="0.07"/>
+          <ellipse cx="1184" cy="632" rx="48" ry="15" fill="#fff" opacity="0.07"/>
+        </g>
+        <!-- inner rim light -->
+        <use href="#xb-body-path" fill="none" stroke="#ffffff" stroke-opacity="0.10" stroke-width="1.6"/>
+        <!-- USB-C port -->
+        <rect x="690" y="99" width="60" height="17" rx="8.5" fill="#0a0c10" stroke="#3d4450" stroke-width="1.7"/>
+        <rect x="696" y="102.5" width="48" height="10" rx="5" fill="#040507"/>
+        <rect x="707" y="106.5" width="26" height="2.6" rx="1.3" fill="#2c323b"/>
+      </g>
+
+      <!-- trigger mounts: join LT / RT to the shoulder shell -->
+      <g class="decor" pointer-events="none">
+        <g transform="translate(216 96) rotate(-24)">
+          <rect x="16" y="16" width="80" height="94" rx="28" fill="#000" opacity="0.5" filter="url(#xb-blur)"/>
+          <rect x="10" y="6" width="84" height="98" rx="28" fill="url(#xb-shoulder)" stroke="url(#xb-shoulder-rim)" stroke-width="3"/>
+        </g>
+        <g transform="translate(1224 96) rotate(24)">
+          <rect x="-96" y="16" width="80" height="94" rx="28" fill="#000" opacity="0.5" filter="url(#xb-blur)"/>
+          <rect x="-94" y="6" width="84" height="98" rx="28" fill="url(#xb-shoulder)" stroke="url(#xb-shoulder-rim)" stroke-width="3"/>
+        </g>
+      </g>
+
+      <!-- triggers LT / RT -->
+      <g class="trigger" data-control="trigger" data-key="lt" data-cx="216" data-cy="96" data-w="192" data-h="104" data-rot="-24" transform="translate(216 96) rotate(-24)">
+        <g class="trig-press">
+          <rect class="trig-body" x="-96" y="-52" width="192" height="104" rx="38" fill="url(#xb-shoulder)" stroke="url(#xb-shoulder-rim)" stroke-width="3.2"/>
+          <g class="trig-ridges" pointer-events="none">
+            <path d="M -70 30 H 70 M -77 40 H 77" stroke="#fff" stroke-opacity="0.08" stroke-width="2.8" stroke-linecap="round"/>
+            <path d="M -70 35 H 70 M -77 45 H 77" stroke="#000" stroke-opacity="0.4" stroke-width="2.8" stroke-linecap="round"/>
+          </g>
+          <rect class="trig-fill" x="-96" y="52" width="192" height="0" fill="url(#xb-trig-fill)" clip-path="url(#xb-clip-trig)"/>
+          <rect x="-76" y="-45" width="152" height="20" rx="10" fill="url(#xb-gloss)" opacity="0.45" pointer-events="none"/>
+          <text class="trig-label" x="0" y="1" text-anchor="middle" dominant-baseline="central">LT</text>
+          <rect class="hit-area" x="-96" y="-52" width="192" height="104" rx="38"/>
+        </g>
+      </g>
+      <g class="trigger" data-control="trigger" data-key="rt" data-cx="1224" data-cy="96" data-w="192" data-h="104" data-rot="24" transform="translate(1224 96) rotate(24)">
+        <g class="trig-press">
+          <rect class="trig-body" x="-96" y="-52" width="192" height="104" rx="38" fill="url(#xb-shoulder)" stroke="url(#xb-shoulder-rim)" stroke-width="3.2"/>
+          <g class="trig-ridges" pointer-events="none">
+            <path d="M -70 30 H 70 M -77 40 H 77" stroke="#fff" stroke-opacity="0.08" stroke-width="2.8" stroke-linecap="round"/>
+            <path d="M -70 35 H 70 M -77 45 H 77" stroke="#000" stroke-opacity="0.4" stroke-width="2.8" stroke-linecap="round"/>
+          </g>
+          <rect class="trig-fill" x="-96" y="52" width="192" height="0" fill="url(#xb-trig-fill)" clip-path="url(#xb-clip-trig)"/>
+          <rect x="-76" y="-45" width="152" height="20" rx="10" fill="url(#xb-gloss)" opacity="0.45" pointer-events="none"/>
+          <text class="trig-label" x="0" y="1" text-anchor="middle" dominant-baseline="central">RT</text>
+          <rect class="hit-area" x="-96" y="-52" width="192" height="104" rx="38"/>
+        </g>
+      </g>
+
+      <!-- bumpers LB / RB -->
+      <g class="btn bumper" data-control="button" data-bit="lb" transform="translate(492 142) rotate(-8)">
+        <g class="bump-press">
+          <rect x="-118" y="-28" width="236" height="70" rx="34" fill="#000" opacity="0.5" filter="url(#xb-shadow)" pointer-events="none"/>
+          <rect class="bump-body" x="-122" y="-36" width="244" height="72" rx="34" fill="url(#xb-shoulder)" stroke="url(#xb-shoulder-rim)" stroke-width="3.2"/>
+          <path d="M -102 -21 C -74 -30 74 -30 102 -21" fill="none" stroke="#fff" stroke-opacity="0.14" stroke-width="3.2" stroke-linecap="round" pointer-events="none"/>
+          <path d="M -98 23 C -64 30 64 30 98 23" fill="none" stroke="#000" stroke-opacity="0.35" stroke-width="3.2" stroke-linecap="round" pointer-events="none"/>
+          <text class="bump-label" x="0" y="1" text-anchor="middle" dominant-baseline="central">LB</text>
+          <rect class="hit-area" x="-132" y="-46" width="264" height="92" rx="38"/>
+        </g>
+      </g>
+      <g class="btn bumper" data-control="button" data-bit="rb" transform="translate(948 142) rotate(8)">
+        <g class="bump-press">
+          <rect x="-118" y="-28" width="236" height="70" rx="34" fill="#000" opacity="0.5" filter="url(#xb-shadow)" pointer-events="none"/>
+          <rect class="bump-body" x="-122" y="-36" width="244" height="72" rx="34" fill="url(#xb-shoulder)" stroke="url(#xb-shoulder-rim)" stroke-width="3.2"/>
+          <path d="M -102 -21 C -74 -30 74 -30 102 -21" fill="none" stroke="#fff" stroke-opacity="0.14" stroke-width="3.2" stroke-linecap="round" pointer-events="none"/>
+          <path d="M -98 23 C -64 30 64 30 98 23" fill="none" stroke="#000" stroke-opacity="0.35" stroke-width="3.2" stroke-linecap="round" pointer-events="none"/>
+          <text class="bump-label" x="0" y="1" text-anchor="middle" dominant-baseline="central">RB</text>
+          <rect class="hit-area" x="-132" y="-46" width="264" height="92" rx="38"/>
+        </g>
+      </g>
+
+      <!-- guide button (Xbox logo) -->
+      <g class="btn guide" data-control="button" data-bit="guide" transform="translate(720 242)">
+        <circle class="guide-halo" r="74" fill="url(#xb-halo)"/>
+        <g class="guide-press">
+          <circle class="guide-body" r="46" fill="url(#xb-guide-bg)" stroke="#46523f" stroke-width="3.2"/>
+          <circle r="38.5" fill="#0b0f0c"/>
+          <path d="M -30 -24 A 39 39 0 0 1 24 -31" fill="none" stroke="#fff" stroke-opacity="0.16" stroke-width="2.8" stroke-linecap="round" pointer-events="none"/>
+          <g clip-path="url(#xb-logo-clip)" pointer-events="none">
+            <circle r="20" fill="#f4fbf0"/>
+            <path d="M -12.4 -12.4 C -4.6 -5.3 4.6 5.3 12.4 12.4 M 12.4 -12.4 C 4.6 -5.3 -4.6 5.3 -12.4 12.4" stroke="#0c110d" stroke-width="6" stroke-linecap="round" fill="none"/>
+          </g>
+        </g>
+        <circle class="hit" r="62"/>
+      </g>
+
+      <!-- view / share / menu -->
+      <g class="btn pill-btn" data-control="button" data-bit="back" transform="translate(610 356)">
+        <g class="pill-press">
+          <rect class="pill-body" x="-32" y="-22" width="64" height="44" rx="22" fill="url(#xb-small-btn)" stroke="#474e5a" stroke-width="2.6"/>
+          <rect x="-26" y="-18" width="52" height="10" rx="5" fill="url(#xb-gloss)" opacity="0.45" pointer-events="none"/>
+          <g class="pill-icon" fill="none" stroke="#c9d0da" stroke-width="2.6" stroke-linejoin="round" pointer-events="none">
+            <rect x="-11" y="-10" width="14" height="14" rx="2.2"/>
+            <rect x="-1" y="-2" width="13" height="12" rx="2.2" fill="#1b1f25"/>
+          </g>
+          <rect class="hit-area" x="-42" y="-32" width="84" height="64" rx="30"/>
+        </g>
+      </g>
+      <g class="btn pill-btn" data-control="button" data-bit="start" transform="translate(830 356)">
+        <g class="pill-press">
+          <rect class="pill-body" x="-32" y="-22" width="64" height="44" rx="22" fill="url(#xb-small-btn)" stroke="#474e5a" stroke-width="2.6"/>
+          <rect x="-26" y="-18" width="52" height="10" rx="5" fill="url(#xb-gloss)" opacity="0.45" pointer-events="none"/>
+          <path class="pill-icon" d="M -10 -8 H 10 M -10 0 H 10 M -10 8 H 10" fill="none" stroke="#c9d0da" stroke-width="3" stroke-linecap="round" pointer-events="none"/>
+          <rect class="hit-area" x="-42" y="-32" width="84" height="64" rx="30"/>
+        </g>
+      </g>
+      <g class="btn pill-btn" data-control="button" data-bit="share" transform="translate(720 360)">
+        <g class="pill-press">
+          <circle class="pill-body" r="24" fill="url(#xb-small-btn)" stroke="#474e5a" stroke-width="2.6"/>
+          <ellipse cx="0" cy="-13" rx="15" ry="6" fill="url(#xb-gloss)" opacity="0.4" pointer-events="none"/>
+          <g class="pill-icon" fill="none" stroke="#c9d0da" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" pointer-events="none">
+            <path d="M -7 1 V 9 H 7 V 1"/>
+            <path d="M 0 7 V -8 M -6 -2 L 0 -8 L 6 -2"/>
+          </g>
+          <circle class="hit" r="38"/>
+        </g>
+      </g>
+
+      <!-- left stick -->
+      <g class="stick" data-control="stick" data-key="ls" data-cx="352" data-cy="334" data-travel="60" data-pull="96" transform="translate(352 334)">
+        <circle class="stick-ring" r="100" fill="url(#xb-well)" stroke="url(#xb-ring-rim)" stroke-width="3.2"/>
+        <circle class="stick-ring-inner" r="80" fill="none" stroke="#fff" stroke-opacity="0.05" stroke-width="2" pointer-events="none"/>
+        <path d="M 0 -108 V -95 M 0 108 V 95 M -108 0 H -95 M 108 0 H 95" stroke="#fff" stroke-opacity="0.10" stroke-width="2.2" stroke-linecap="round" pointer-events="none"/>
+        <circle class="stick-glow" r="105" fill="none" stroke="#9bf00b" stroke-width="4" opacity="0" pointer-events="none"/>
+        <ellipse class="knob-shadow" cx="0" cy="8" rx="56" ry="53" fill="#000" opacity="0.45" pointer-events="none"/>
+        <text class="stick-cap" x="0" y="90" text-anchor="middle">L3</text>
+        <g class="knob">
+          <circle r="56" fill="url(#xb-knob-rim)"/>
+          <circle r="52" fill="none" stroke="#000" stroke-opacity="0.5" stroke-width="5.4" stroke-dasharray="2.2 5.6" pointer-events="none"/>
+          <circle r="48.5" fill="url(#xb-knob-top)"/>
+          <circle r="48.5" fill="none" stroke="#fff" stroke-opacity="0.08" stroke-width="1.3" pointer-events="none"/>
+          <circle r="38.5" fill="url(#xb-knob-dimple)"/>
+          <circle r="38.5" fill="none" stroke="#fff" stroke-opacity="0.07" stroke-width="1.6" pointer-events="none"/>
+          <path d="M -29 18 A 34 34 0 0 0 29 18" fill="none" stroke="#fff" stroke-opacity="0.12" stroke-width="2.2" stroke-linecap="round" pointer-events="none"/>
+          <ellipse cx="-15" cy="-27" rx="15" ry="6.5" fill="#fff" opacity="0.07" transform="rotate(-24 -15 -27)" pointer-events="none"/>
+        </g>
+        <circle class="hit" r="124"/>
+      </g>
+
+      <!-- d-pad -->
+      <g class="dpad" data-control="dpad" data-cx="528" data-cy="476" transform="translate(528 476)">
+        <circle r="92" fill="url(#xb-dpad-dish)" stroke="#30353d" stroke-width="2.6" pointer-events="none"/>
+        <g class="dp-arm" data-dir="up">
+          <rect x="-29" y="-86" width="58" height="74" rx="16" fill="url(#xb-arm)" stroke="#4d5562" stroke-width="2.2"/>
+          <path d="M 0 -68 L 12 -51 L -12 -51 Z" fill="#0b0d10" opacity="0.75"/>
+        </g>
+        <g class="dp-arm" data-dir="down">
+          <rect x="-29" y="12" width="58" height="74" rx="16" fill="url(#xb-arm)" stroke="#4d5562" stroke-width="2.2"/>
+          <path d="M 0 68 L 12 51 L -12 51 Z" fill="#0b0d10" opacity="0.75"/>
+        </g>
+        <g class="dp-arm" data-dir="left">
+          <rect x="-86" y="-29" width="74" height="58" rx="16" fill="url(#xb-arm)" stroke="#4d5562" stroke-width="2.2"/>
+          <path d="M -68 0 L -51 -12 L -51 12 Z" fill="#0b0d10" opacity="0.75"/>
+        </g>
+        <g class="dp-arm" data-dir="right">
+          <rect x="12" y="-29" width="74" height="58" rx="16" fill="url(#xb-arm)" stroke="#4d5562" stroke-width="2.2"/>
+          <path d="M 68 0 L 51 -12 L 51 12 Z" fill="#0b0d10" opacity="0.75"/>
+        </g>
+        <circle r="28" fill="url(#xb-arm-center)" stroke="#4d5562" stroke-width="2.2" pointer-events="none"/>
+        <circle r="9.5" fill="#0b0d10" opacity="0.4" pointer-events="none"/>
+        <circle r="8.5" fill="none" stroke="#fff" stroke-opacity="0.08" stroke-width="1.3" pointer-events="none"/>
+        <circle class="hit" r="102"/>
+      </g>
+
+      <!-- right stick -->
+      <g class="stick" data-control="stick" data-key="rs" data-cx="898" data-cy="486" data-travel="60" data-pull="96" transform="translate(898 486)">
+        <circle class="stick-ring" r="100" fill="url(#xb-well)" stroke="url(#xb-ring-rim)" stroke-width="3.2"/>
+        <circle class="stick-ring-inner" r="80" fill="none" stroke="#fff" stroke-opacity="0.05" stroke-width="2" pointer-events="none"/>
+        <path d="M 0 -108 V -95 M 0 108 V 95 M -108 0 H -95 M 108 0 H 95" stroke="#fff" stroke-opacity="0.10" stroke-width="2.2" stroke-linecap="round" pointer-events="none"/>
+        <circle class="stick-glow" r="105" fill="none" stroke="#9bf00b" stroke-width="4" opacity="0" pointer-events="none"/>
+        <ellipse class="knob-shadow" cx="0" cy="8" rx="56" ry="53" fill="#000" opacity="0.45" pointer-events="none"/>
+        <text class="stick-cap" x="0" y="90" text-anchor="middle">R3</text>
+        <g class="knob">
+          <circle r="56" fill="url(#xb-knob-rim)"/>
+          <circle r="52" fill="none" stroke="#000" stroke-opacity="0.5" stroke-width="5.4" stroke-dasharray="2.2 5.6" pointer-events="none"/>
+          <circle r="48.5" fill="url(#xb-knob-top)"/>
+          <circle r="48.5" fill="none" stroke="#fff" stroke-opacity="0.08" stroke-width="1.3" pointer-events="none"/>
+          <circle r="38.5" fill="url(#xb-knob-dimple)"/>
+          <circle r="38.5" fill="none" stroke="#fff" stroke-opacity="0.07" stroke-width="1.6" pointer-events="none"/>
+          <path d="M -29 18 A 34 34 0 0 0 29 18" fill="none" stroke="#fff" stroke-opacity="0.12" stroke-width="2.2" stroke-linecap="round" pointer-events="none"/>
+          <ellipse cx="-15" cy="-27" rx="15" ry="6.5" fill="#fff" opacity="0.07" transform="rotate(-24 -15 -27)" pointer-events="none"/>
+        </g>
+        <circle class="hit" r="124"/>
+      </g>
+
+      <!-- face buttons A B X Y -->
+      <g class="face-cluster" transform="translate(1084 330)">
+        <g class="btn face" data-control="button" data-bit="y" transform="translate(0 -86)">
+          <g class="face-press">
+            <circle class="face-cap" r="41" fill="url(#xb-face)" stroke="#565f6c" stroke-width="2.8"/>
+            <circle r="33" fill="none" stroke="#fff" stroke-opacity="0.07" stroke-width="1.6" pointer-events="none"/>
+            <ellipse cx="-12" cy="-22" rx="19" ry="9" fill="#fff" opacity="0.09" pointer-events="none"/>
+            <text class="face-letter letter-y" x="0" y="2" text-anchor="middle" dominant-baseline="central">Y</text>
+          </g>
+          <circle class="hit" r="56"/>
+        </g>
+        <g class="btn face" data-control="button" data-bit="x" transform="translate(-86 0)">
+          <g class="face-press">
+            <circle class="face-cap" r="41" fill="url(#xb-face)" stroke="#565f6c" stroke-width="2.8"/>
+            <circle r="33" fill="none" stroke="#fff" stroke-opacity="0.07" stroke-width="1.6" pointer-events="none"/>
+            <ellipse cx="-12" cy="-22" rx="19" ry="9" fill="#fff" opacity="0.09" pointer-events="none"/>
+            <text class="face-letter letter-x" x="0" y="2" text-anchor="middle" dominant-baseline="central">X</text>
+          </g>
+          <circle class="hit" r="56"/>
+        </g>
+        <g class="btn face" data-control="button" data-bit="b" transform="translate(86 0)">
+          <g class="face-press">
+            <circle class="face-cap" r="41" fill="url(#xb-face)" stroke="#565f6c" stroke-width="2.8"/>
+            <circle r="33" fill="none" stroke="#fff" stroke-opacity="0.07" stroke-width="1.6" pointer-events="none"/>
+            <ellipse cx="-12" cy="-22" rx="19" ry="9" fill="#fff" opacity="0.09" pointer-events="none"/>
+            <text class="face-letter letter-b" x="0" y="2" text-anchor="middle" dominant-baseline="central">B</text>
+          </g>
+          <circle class="hit" r="56"/>
+        </g>
+        <g class="btn face" data-control="button" data-bit="a" transform="translate(0 86)">
+          <g class="face-press">
+            <circle class="face-cap" r="41" fill="url(#xb-face)" stroke="#565f6c" stroke-width="2.8"/>
+            <circle r="33" fill="none" stroke="#fff" stroke-opacity="0.07" stroke-width="1.6" pointer-events="none"/>
+            <ellipse cx="-12" cy="-22" rx="19" ry="9" fill="#fff" opacity="0.09" pointer-events="none"/>
+            <text class="face-letter letter-a" x="0" y="2" text-anchor="middle" dominant-baseline="central">A</text>
+          </g>
+          <circle class="hit" r="56"/>
+        </g>
+      </g>
+    </svg>
+  </div>
+
+  <!-- =================================================================
+       PLAYSTATION CONTROLLER (DualSense inspired)
+       ================================================================= -->
+  <div class="skin" id="skin-playstation" data-active="false">
+    <svg viewBox="0 0 1440 720" xmlns="http://www.w3.org/2000/svg" aria-label="PlayStation controller">
+      <defs>
+        <path id="ps-shell-path" d="M 720 92 C 632 92 544 106 460 132 C 384 156 306 190 246 240 C 176 300 122 392 104 488 C 86 580 120 660 190 700 C 254 734 334 716 388 662 C 434 616 486 608 556 614 C 612 620 666 626 720 626 C 774 626 828 620 884 614 C 954 608 1006 616 1052 662 C 1106 716 1186 734 1250 700 C 1320 660 1354 580 1336 488 C 1318 392 1264 300 1194 240 C 1134 190 1056 156 980 132 C 896 106 808 92 720 92 Z"/>
+        <clipPath id="ps-shell-clip"><use href="#ps-shell-path"/></clipPath>
+        <clipPath id="ps-clip-trig"><rect x="-96" y="-52" width="192" height="104" rx="38"/></clipPath>
+        <clipPath id="ps-pad-clip"><rect x="-150" y="-74" width="300" height="148" rx="28"/></clipPath>
+        <filter id="ps-blur" x="-30%" y="-40%" width="160%" height="190%"><feGaussianBlur stdDeviation="22"/></filter>
+        <filter id="ps-soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="9"/></filter>
+        <filter id="ps-shadow" x="-25%" y="-45%" width="150%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
+        <filter id="ps-glow" x="-200%" y="-40%" width="500%" height="180%">
+          <feGaussianBlur stdDeviation="7" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <filter id="ps-glow-sm" x="-120%" y="-120%" width="340%" height="340%">
+          <feGaussianBlur stdDeviation="4.5" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+
+        <!-- white outer shell: cool porcelain with blue-grey falloff -->
+        <linearGradient id="ps-shell" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff"/><stop offset="0.4" stop-color="#eef2f7"/>
+          <stop offset="0.78" stop-color="#d5dce7"/><stop offset="1" stop-color="#b9c3d2"/>
+        </linearGradient>
+        <linearGradient id="ps-rim" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff"/><stop offset="0.42" stop-color="#d2dae5"/>
+          <stop offset="0.76" stop-color="#8b97a9"/><stop offset="1" stop-color="#6c7789"/>
+        </linearGradient>
+        <linearGradient id="ps-core" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#333846"/><stop offset="0.22" stop-color="#1c1f27"/>
+          <stop offset="0.62" stop-color="#101217"/><stop offset="1" stop-color="#050608"/>
+        </linearGradient>
+        <linearGradient id="ps-core-rim" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#6d7889"/><stop offset="0.45" stop-color="#3a414d"/><stop offset="1" stop-color="#171a20"/>
+        </linearGradient>
+        <radialGradient id="ps-shade" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stop-color="#7385a3" stop-opacity="0.42"/><stop offset="0.65" stop-color="#7385a3" stop-opacity="0.14"/><stop offset="1" stop-color="#7385a3" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="ps-sheen" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stop-color="#ffffff" stop-opacity="0.9"/><stop offset="0.6" stop-color="#ffffff" stop-opacity="0.3"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="ps-fade" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0.35" stop-color="#fff"/><stop offset="1" stop-color="#000"/>
+        </radialGradient>
+        <pattern id="ps-grip-dots" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+          <circle cx="5" cy="5" r="1.25" fill="#5a6b86" opacity="0.5"/>
+        </pattern>
+        <pattern id="ps-pad-weave" width="7" height="7" patternUnits="userSpaceOnUse">
+          <path d="M 0 7 L 7 0" stroke="#8d99ab" stroke-opacity="0.18" stroke-width="1"/>
+        </pattern>
+        <mask id="ps-grip-l"><ellipse cx="222" cy="602" rx="118" ry="90" fill="url(#ps-fade)"/></mask>
+        <mask id="ps-grip-r"><ellipse cx="1218" cy="602" rx="118" ry="90" fill="url(#ps-fade)"/></mask>
+
+        <!-- shoulder / trigger plastic -->
+        <linearGradient id="ps-shoulder" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff"/><stop offset="0.42" stop-color="#f1f4f8"/>
+          <stop offset="0.8" stop-color="#d6dde7"/><stop offset="1" stop-color="#bcc6d4"/>
+        </linearGradient>
+        <linearGradient id="ps-shoulder-rim" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#aab6c6"/><stop offset="1" stop-color="#76839a"/>
+        </linearGradient>
+        <linearGradient id="ps-trig-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#d8f3ff" stop-opacity="0.96"/><stop offset="0.5" stop-color="#4aa8ff" stop-opacity="0.85"/><stop offset="1" stop-color="#1f62f0" stop-opacity="0.75"/>
+        </linearGradient>
+        <linearGradient id="ps-gloss" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff" stop-opacity="0.7"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+        </linearGradient>
+
+        <!-- touchpad + light bar -->
+        <linearGradient id="ps-pad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fbfcfe"/><stop offset="0.55" stop-color="#eef1f6"/><stop offset="1" stop-color="#dbe1ea"/>
+        </linearGradient>
+        <linearGradient id="ps-pad-edge" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#9aa6b8"/><stop offset="0.5" stop-color="#c3ccd8"/><stop offset="1" stop-color="#f4f6f9"/>
+        </linearGradient>
+        <linearGradient id="ps-light" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#eafaff"/><stop offset="0.22" stop-color="#7fd4ff"/><stop offset="0.5" stop-color="#2a95ff"/><stop offset="0.78" stop-color="#7fd4ff"/><stop offset="1" stop-color="#eafaff"/>
+        </linearGradient>
+        <radialGradient id="ps-light-halo" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stop-color="#38a9ff" stop-opacity="0.55"/><stop offset="0.55" stop-color="#38a9ff" stop-opacity="0.2"/><stop offset="1" stop-color="#38a9ff" stop-opacity="0"/>
+        </radialGradient>
+
+        <!-- d-pad, face buttons, pills -->
+        <radialGradient id="ps-dpad-dish" cx="0.5" cy="0.36" r="0.85">
+          <stop offset="0" stop-color="#e7ecf3"/><stop offset="0.7" stop-color="#cfd7e2"/><stop offset="1" stop-color="#aeb9c9"/>
+        </radialGradient>
+        <linearGradient id="ps-arm" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#f0f3f7"/><stop offset="1" stop-color="#cfd7e2"/>
+        </linearGradient>
+        <radialGradient id="ps-arm-center" cx="0.45" cy="0.32" r="0.9">
+          <stop offset="0" stop-color="#ffffff"/><stop offset="0.65" stop-color="#e9eef4"/><stop offset="1" stop-color="#c8d1dd"/>
+        </radialGradient>
+        <radialGradient id="ps-face" cx="0.38" cy="0.28" r="0.95">
+          <stop offset="0" stop-color="#ffffff"/><stop offset="0.55" stop-color="#f2f5f8"/><stop offset="0.86" stop-color="#dde3ec"/><stop offset="1" stop-color="#c6cfdc"/>
+        </radialGradient>
+        <linearGradient id="ps-pill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff"/><stop offset="0.55" stop-color="#eef1f6"/><stop offset="1" stop-color="#cdd5e0"/>
+        </linearGradient>
+
+        <!-- sticks -->
+        <radialGradient id="ps-well" cx="0.5" cy="0.38" r="0.78">
+          <stop offset="0" stop-color="#2b303b"/><stop offset="0.72" stop-color="#0e1014"/><stop offset="1" stop-color="#030406"/>
+        </radialGradient>
+        <radialGradient id="ps-knob-rim" cx="0.4" cy="0.26" r="0.95">
+          <stop offset="0" stop-color="#5a6577"/><stop offset="0.45" stop-color="#2a2f39"/><stop offset="1" stop-color="#08090c"/>
+        </radialGradient>
+        <radialGradient id="ps-knob-top" cx="0.42" cy="0.3" r="0.92">
+          <stop offset="0" stop-color="#3f4755"/><stop offset="0.55" stop-color="#232831"/><stop offset="1" stop-color="#101216"/>
+        </radialGradient>
+        <radialGradient id="ps-knob-dimple" cx="0.5" cy="0.66" r="0.74">
+          <stop offset="0" stop-color="#08090c"/><stop offset="0.6" stop-color="#15181e"/><stop offset="1" stop-color="#454e5d"/>
+        </radialGradient>
+        <radialGradient id="ps-halo-grad" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stop-color="#42b8ff" stop-opacity="0.62"/><stop offset="0.55" stop-color="#42b8ff" stop-opacity="0.22"/><stop offset="1" stop-color="#42b8ff" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="ps-logo-face" cx="0.42" cy="0.28" r="0.95">
+          <stop offset="0" stop-color="#343b48"/><stop offset="0.5" stop-color="#1b1e25"/><stop offset="1" stop-color="#0a0c10"/>
+        </radialGradient>
+      </defs>
+
+      <!-- body / shell -->
+      <g class="decor" pointer-events="none">
+        <ellipse cx="720" cy="700" rx="540" ry="24" fill="#000" opacity="0.62" filter="url(#ps-blur)"/>
+        <use href="#ps-shell-path" transform="translate(0 24)" fill="#000" opacity="0.58" filter="url(#ps-blur)"/>
+        <use href="#ps-shell-path" fill="url(#ps-shell)" stroke="url(#ps-rim)" stroke-width="4.6"/>
+        <g clip-path="url(#ps-shell-clip)">
+          <!-- cool shading down the white grips -->
+          <ellipse cx="170" cy="470" rx="170" ry="290" fill="url(#ps-shade)"/>
+          <ellipse cx="1270" cy="470" rx="170" ry="290" fill="url(#ps-shade)"/>
+          <ellipse cx="720" cy="150" rx="570" ry="100" fill="url(#ps-sheen)" opacity="0.62"/>
+          <!-- fine grip texture on both wings -->
+          <rect x="70" y="470" width="320" height="260" fill="url(#ps-grip-dots)" mask="url(#ps-grip-l)"/>
+          <rect x="1050" y="470" width="320" height="260" fill="url(#ps-grip-dots)" mask="url(#ps-grip-r)"/>
+          <!-- bottom inner shadow -->
+          <ellipse cx="720" cy="770" rx="640" ry="120" fill="#000" opacity="0.42" filter="url(#ps-blur)"/>
+          <!-- glossy top rim lights -->
+          <path d="M 262 250 C 378 178 552 150 720 150 C 888 150 1062 178 1178 250" fill="none" stroke="#fff" stroke-opacity="0.72" stroke-width="7" stroke-linecap="round"/>
+          <path d="M 340 200 C 460 160 590 146 720 146" fill="none" stroke="#fff" stroke-opacity="0.55" stroke-width="2.8" stroke-linecap="round"/>
+          <path d="M 1100 200 C 980 160 850 146 720 146" fill="none" stroke="#fff" stroke-opacity="0.28" stroke-width="2.8" stroke-linecap="round"/>
+          <!-- wing edge highlight -->
+          <path d="M 122 540 C 122 610 158 672 218 702" fill="none" stroke="#fff" stroke-opacity="0.5" stroke-width="4.2" stroke-linecap="round"/>
+          <path d="M 1318 540 C 1318 610 1282 672 1222 702" fill="none" stroke="#fff" stroke-opacity="0.34" stroke-width="4.2" stroke-linecap="round"/>
+
+          <!-- black core: touchpad deck + stick bowl -->
+          <path d="M 720 332 C 648 332 590 348 548 388 C 500 432 440 456 420 520 C 400 590 448 664 556 684 L 884 684 C 992 664 1040 590 1020 520 C 1000 456 940 432 892 388 C 850 348 792 332 720 332 Z" fill="url(#ps-core)" stroke="url(#ps-core-rim)" stroke-width="3.6"/>
+          <path d="M 720 342 C 654 342 600 356 560 394 C 516 436 458 458 438 520" fill="none" stroke="#fff" stroke-opacity="0.16" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M 720 342 C 786 342 840 356 880 394 C 924 436 982 458 1002 520" fill="none" stroke="#fff" stroke-opacity="0.08" stroke-width="2.6" stroke-linecap="round"/>
+          <ellipse cx="720" cy="676" rx="300" ry="44" fill="#000" opacity="0.55" filter="url(#ps-soft)"/>
+          <!-- cool glow spilling from the light bar onto the shell -->
+          <ellipse cx="720" cy="252" rx="270" ry="120" fill="url(#ps-light-halo)" opacity="0.5"/>
+        </g>
+        <!-- crisp inner rim light -->
+        <use href="#ps-shell-path" fill="none" stroke="#ffffff" stroke-opacity="0.28" stroke-width="1.6"/>
+        <!-- player LEDs under the touchpad -->
+        <g fill="#cfd9e6">
+          <circle cx="688" cy="342" r="2.6" opacity="0.5"/><circle cx="704" cy="342" r="2.6" opacity="0.5"/>
+          <circle cx="720" cy="342" r="2.6" opacity="0.85" class="ps-pld"/><circle cx="736" cy="342" r="2.6" opacity="0.5"/>
+          <circle cx="752" cy="342" r="2.6" opacity="0.5"/>
+        </g>
+      </g>
+
+      <!-- trigger mounts: join L2 / R2 to the white shoulder shell -->
+      <g class="decor" pointer-events="none">
+        <g transform="translate(216 96) rotate(-24)">
+          <rect x="16" y="16" width="80" height="94" rx="28" fill="#000" opacity="0.3" filter="url(#ps-blur)"/>
+          <rect x="10" y="6" width="84" height="98" rx="28" fill="url(#ps-shoulder)" stroke="url(#ps-shoulder-rim)" stroke-width="3.2"/>
+        </g>
+        <g transform="translate(1224 96) rotate(24)">
+          <rect x="-96" y="16" width="80" height="94" rx="28" fill="#000" opacity="0.3" filter="url(#ps-blur)"/>
+          <rect x="-94" y="6" width="84" height="98" rx="28" fill="url(#ps-shoulder)" stroke="url(#ps-shoulder-rim)" stroke-width="3.2"/>
+        </g>
+      </g>
+
+      <!-- triggers L2 / R2 -->
+      <g class="trigger" data-control="trigger" data-key="lt" data-cx="216" data-cy="96" data-w="192" data-h="104" data-rot="-24" transform="translate(216 96) rotate(-24)">
+        <g class="trig-press">
+          <rect class="trig-body" x="-96" y="-52" width="192" height="104" rx="38" fill="url(#ps-shoulder)" stroke="url(#ps-shoulder-rim)" stroke-width="3.2"/>
+          <g class="trig-ridges" pointer-events="none">
+            <path d="M -70 30 H 70 M -77 40 H 77" stroke="#7b8798" stroke-opacity="0.45" stroke-width="2.8" stroke-linecap="round"/>
+            <path d="M -70 26.5 H 70 M -77 36.5 H 77" stroke="#fff" stroke-opacity="0.75" stroke-width="2.8" stroke-linecap="round"/>
+          </g>
+          <rect class="trig-fill" x="-96" y="52" width="192" height="0" fill="url(#ps-trig-fill)" clip-path="url(#ps-clip-trig)"/>
+          <rect x="-78" y="-45" width="156" height="20" rx="10" fill="url(#ps-gloss)" opacity="0.65" pointer-events="none"/>
+          <text class="trig-label" x="0" y="1" text-anchor="middle" dominant-baseline="central">L2</text>
+          <rect class="hit-area" x="-96" y="-52" width="192" height="104" rx="38"/>
+        </g>
+      </g>
+      <g class="trigger" data-control="trigger" data-key="rt" data-cx="1224" data-cy="96" data-w="192" data-h="104" data-rot="24" transform="translate(1224 96) rotate(24)">
+        <g class="trig-press">
+          <rect class="trig-body" x="-96" y="-52" width="192" height="104" rx="38" fill="url(#ps-shoulder)" stroke="url(#ps-shoulder-rim)" stroke-width="3.2"/>
+          <g class="trig-ridges" pointer-events="none">
+            <path d="M -70 30 H 70 M -77 40 H 77" stroke="#7b8798" stroke-opacity="0.45" stroke-width="2.8" stroke-linecap="round"/>
+            <path d="M -70 26.5 H 70 M -77 36.5 H 77" stroke="#fff" stroke-opacity="0.75" stroke-width="2.8" stroke-linecap="round"/>
+          </g>
+          <rect class="trig-fill" x="-96" y="52" width="192" height="0" fill="url(#ps-trig-fill)" clip-path="url(#ps-clip-trig)"/>
+          <rect x="-78" y="-45" width="156" height="20" rx="10" fill="url(#ps-gloss)" opacity="0.65" pointer-events="none"/>
+          <text class="trig-label" x="0" y="1" text-anchor="middle" dominant-baseline="central">R2</text>
+          <rect class="hit-area" x="-96" y="-52" width="192" height="104" rx="38"/>
+        </g>
+      </g>
+
+      <!-- bumpers L1 / R1 -->
+      <g class="btn bumper" data-control="button" data-bit="lb" transform="translate(458 138) rotate(-8)">
+        <g class="bump-press">
+          <rect x="-108" y="-24" width="216" height="66" rx="31" fill="#000" opacity="0.32" filter="url(#ps-shadow)" pointer-events="none"/>
+          <rect class="bump-body" x="-110" y="-34" width="220" height="68" rx="31" fill="url(#ps-shoulder)" stroke="url(#ps-shoulder-rim)" stroke-width="3.2"/>
+          <g class="bump-ridges" pointer-events="none">
+            <path d="M -82 19 H 82 M -88 25 H 88" stroke="#7b8798" stroke-opacity="0.4" stroke-width="2.3" stroke-linecap="round"/>
+            <path d="M -82 16.5 H 82 M -88 22.5 H 88" stroke="#fff" stroke-opacity="0.8" stroke-width="2.3" stroke-linecap="round"/>
+          </g>
+          <rect x="-96" y="-28" width="192" height="14" rx="7" fill="url(#ps-gloss)" opacity="0.7" pointer-events="none"/>
+          <text class="bump-label" x="0" y="1" text-anchor="middle" dominant-baseline="central">L1</text>
+          <rect class="hit-area" x="-120" y="-44" width="240" height="88" rx="36"/>
+        </g>
+      </g>
+      <g class="btn bumper" data-control="button" data-bit="rb" transform="translate(982 138) rotate(8)">
+        <g class="bump-press">
+          <rect x="-108" y="-24" width="216" height="66" rx="31" fill="#000" opacity="0.32" filter="url(#ps-shadow)" pointer-events="none"/>
+          <rect class="bump-body" x="-110" y="-34" width="220" height="68" rx="31" fill="url(#ps-shoulder)" stroke="url(#ps-shoulder-rim)" stroke-width="3.2"/>
+          <g class="bump-ridges" pointer-events="none">
+            <path d="M -82 19 H 82 M -88 25 H 88" stroke="#7b8798" stroke-opacity="0.4" stroke-width="2.3" stroke-linecap="round"/>
+            <path d="M -82 16.5 H 82 M -88 22.5 H 88" stroke="#fff" stroke-opacity="0.8" stroke-width="2.3" stroke-linecap="round"/>
+          </g>
+          <rect x="-96" y="-28" width="192" height="14" rx="7" fill="url(#ps-gloss)" opacity="0.7" pointer-events="none"/>
+          <text class="bump-label" x="0" y="1" text-anchor="middle" dominant-baseline="central">R1</text>
+          <rect class="hit-area" x="-120" y="-44" width="240" height="88" rx="36"/>
+        </g>
+      </g>
+
+      <!-- left stick -->
+      <g class="stick" data-control="stick" data-key="ls" data-cx="556" data-cy="494" data-travel="58" data-pull="96" transform="translate(556 494)">
+        <circle class="stick-ring" r="98" fill="url(#ps-well)" stroke="#3d4552" stroke-width="3.2"/>
+        <circle class="stick-ring-inner" r="77" fill="none" stroke="#fff" stroke-opacity="0.06" stroke-width="2" pointer-events="none"/>
+        <path d="M 0 -105 V -93 M 0 105 V 93 M -105 0 H -93 M 105 0 H 93" stroke="#fff" stroke-opacity="0.11" stroke-width="2.2" stroke-linecap="round" pointer-events="none"/>
+        <circle class="stick-glow" r="103" fill="none" stroke="#42b8ff" stroke-width="4" opacity="0" pointer-events="none"/>
+        <ellipse class="knob-shadow" cx="0" cy="8" rx="53" ry="50" fill="#000" opacity="0.5" pointer-events="none"/>
+        <text class="stick-cap" x="0" y="88" text-anchor="middle">L3</text>
+        <g class="knob">
+          <circle r="53" fill="url(#ps-knob-rim)"/>
+          <circle r="50.3" fill="none" stroke="#7b8799" stroke-width="4.3" stroke-dasharray="2.8 6" opacity="0.65" pointer-events="none"/>
+          <circle r="45" fill="url(#ps-knob-top)"/>
+          <circle r="45" fill="none" stroke="#fff" stroke-opacity="0.09" stroke-width="1.4" pointer-events="none"/>
+          <circle r="34.5" fill="url(#ps-knob-dimple)"/>
+          <circle r="34.5" fill="none" stroke="#fff" stroke-opacity="0.08" stroke-width="1.6" pointer-events="none"/>
+          <path d="M -25 16 A 29 29 0 0 0 25 16" fill="none" stroke="#fff" stroke-opacity="0.13" stroke-width="2.2" stroke-linecap="round" pointer-events="none"/>
+          <ellipse cx="-14" cy="-26" rx="14" ry="6" fill="#fff" opacity="0.08" transform="rotate(-24 -14 -26)" pointer-events="none"/>
+        </g>
+        <circle class="hit" r="122"/>
+      </g>
+
+      <!-- right stick -->
+      <g class="stick" data-control="stick" data-key="rs" data-cx="884" data-cy="494" data-travel="58" data-pull="96" transform="translate(884 494)">
+        <circle class="stick-ring" r="98" fill="url(#ps-well)" stroke="#3d4552" stroke-width="3.2"/>
+        <circle class="stick-ring-inner" r="77" fill="none" stroke="#fff" stroke-opacity="0.06" stroke-width="2" pointer-events="none"/>
+        <path d="M 0 -105 V -93 M 0 105 V 93 M -105 0 H -93 M 105 0 H 93" stroke="#fff" stroke-opacity="0.11" stroke-width="2.2" stroke-linecap="round" pointer-events="none"/>
+        <circle class="stick-glow" r="103" fill="none" stroke="#42b8ff" stroke-width="4" opacity="0" pointer-events="none"/>
+        <ellipse class="knob-shadow" cx="0" cy="8" rx="53" ry="50" fill="#000" opacity="0.5" pointer-events="none"/>
+        <text class="stick-cap" x="0" y="88" text-anchor="middle">R3</text>
+        <g class="knob">
+          <circle r="53" fill="url(#ps-knob-rim)"/>
+          <circle r="50.3" fill="none" stroke="#7b8799" stroke-width="4.3" stroke-dasharray="2.8 6" opacity="0.65" pointer-events="none"/>
+          <circle r="45" fill="url(#ps-knob-top)"/>
+          <circle r="45" fill="none" stroke="#fff" stroke-opacity="0.09" stroke-width="1.4" pointer-events="none"/>
+          <circle r="34.5" fill="url(#ps-knob-dimple)"/>
+          <circle r="34.5" fill="none" stroke="#fff" stroke-opacity="0.08" stroke-width="1.6" pointer-events="none"/>
+          <path d="M -25 16 A 29 29 0 0 0 25 16" fill="none" stroke="#fff" stroke-opacity="0.13" stroke-width="2.2" stroke-linecap="round" pointer-events="none"/>
+          <ellipse cx="-14" cy="-26" rx="14" ry="6" fill="#fff" opacity="0.08" transform="rotate(-24 -14 -26)" pointer-events="none"/>
+        </g>
+        <circle class="hit" r="122"/>
+      </g>
+
+      <!-- d-pad -->
+      <g class="dpad" data-control="dpad" data-cx="398" data-cy="310" transform="translate(398 310)">
+        <circle r="88" fill="url(#ps-dpad-dish)" stroke="#aab5c4" stroke-width="2.6" pointer-events="none"/>
+        <circle r="88" fill="none" stroke="#fff" stroke-opacity="0.55" stroke-width="1.5" pointer-events="none"/>
+        <g class="dp-arm" data-dir="up">
+          <rect x="-26" y="-82" width="52" height="70" rx="15" fill="url(#ps-arm)" stroke="#b3bdca" stroke-width="2.2"/>
+          <path d="M -15 -79 H 15" stroke="#fff" stroke-opacity="0.85" stroke-width="2.6" stroke-linecap="round" pointer-events="none"/>
+          <path d="M 0 -64 L 11 -48 L -11 -48 Z" fill="#5d6979" pointer-events="none"/>
+        </g>
+        <g class="dp-arm" data-dir="down">
+          <rect x="-26" y="12" width="52" height="70" rx="15" fill="url(#ps-arm)" stroke="#b3bdca" stroke-width="2.2"/>
+          <path d="M 0 64 L 11 48 L -11 48 Z" fill="#5d6979" pointer-events="none"/>
+        </g>
+        <g class="dp-arm" data-dir="left">
+          <rect x="-82" y="-26" width="70" height="52" rx="15" fill="url(#ps-arm)" stroke="#b3bdca" stroke-width="2.2"/>
+          <path d="M -79 -15 V 15" stroke="#fff" stroke-opacity="0.85" stroke-width="2.6" stroke-linecap="round" pointer-events="none"/>
+          <path d="M -64 0 L -48 -11 L -48 11 Z" fill="#5d6979" pointer-events="none"/>
+        </g>
+        <g class="dp-arm" data-dir="right">
+          <rect x="12" y="-26" width="70" height="52" rx="15" fill="url(#ps-arm)" stroke="#b3bdca" stroke-width="2.2"/>
+          <path d="M 64 0 L 48 -11 L 48 11 Z" fill="#5d6979" pointer-events="none"/>
+        </g>
+        <circle r="27" fill="url(#ps-arm-center)" stroke="#b3bdcb" stroke-width="2.2" pointer-events="none"/>
+        <circle r="27" fill="none" stroke="#fff" stroke-opacity="0.5" stroke-width="1.3" pointer-events="none"/>
+        <circle r="8.5" fill="#bac4d1" opacity="0.55" pointer-events="none"/>
+        <circle class="hit" r="96"/>
+      </g>
+
+      <!-- create / options -->
+      <g class="btn ps-small" data-control="button" data-bit="back" transform="translate(478 208)">
+        <g class="small-press">
+          <rect x="-16" y="-28" width="32" height="56" rx="16" fill="url(#ps-pill)" stroke="#a2adbc" stroke-width="2.2"/>
+          <rect x="-10.5" y="-23.5" width="9.5" height="32" rx="4.7" fill="#fff" opacity="0.5" pointer-events="none"/>
+          <g fill="none" stroke="#4c5766" stroke-width="2.7" stroke-linecap="round" pointer-events="none">
+            <path d="M -6.5 -8.5 H 5.5 M -6.5 -1 H 6.5 M -6.5 6.5 H 2.5"/>
+          </g>
+          <circle class="hit" r="40"/>
+        </g>
+      </g>
+      <g class="btn ps-small" data-control="button" data-bit="start" transform="translate(962 208)">
+        <g class="small-press">
+          <rect x="-16" y="-28" width="32" height="56" rx="16" fill="url(#ps-pill)" stroke="#a2adbc" stroke-width="2.2"/>
+          <rect x="-10.5" y="-23.5" width="9.5" height="32" rx="4.7" fill="#fff" opacity="0.5" pointer-events="none"/>
+          <path d="M -6.5 -8.5 H 6.5 M -6.5 0 H 6.5 M -6.5 8.5 H 6.5" fill="none" stroke="#4c5766" stroke-width="2.8" stroke-linecap="round" pointer-events="none"/>
+          <circle class="hit" r="40"/>
+        </g>
+      </g>
+
+      <!-- touchpad + light bar -->
+      <g class="btn touchpad" data-control="button" data-bit="touchpad" transform="translate(720 252)">
+        <!-- halo bleeding out from the light bar -->
+        <ellipse class="lightbar-halo" cx="-174" cy="0" rx="76" ry="102" fill="url(#ps-light-halo)" pointer-events="none"/>
+        <ellipse class="lightbar-halo" cx="174" cy="0" rx="76" ry="102" fill="url(#ps-light-halo)" pointer-events="none"/>
+        <g class="lightbar" filter="url(#ps-glow)" pointer-events="none">
+          <rect class="lightbar-strip" x="-182" y="-58" width="16" height="116" rx="8" fill="url(#ps-light)"/>
+          <rect class="lightbar-strip" x="166" y="-58" width="16" height="116" rx="8" fill="url(#ps-light)"/>
+          <rect x="-175.2" y="-47" width="1.8" height="94" rx="0.9" fill="#fff" opacity="0.85"/>
+          <rect x="173.4" y="-47" width="1.8" height="94" rx="0.9" fill="#fff" opacity="0.85"/>
+        </g>
+        <g class="pad-press">
+          <rect x="-152" y="-77" width="304" height="152" rx="29" fill="#0a0c10" opacity="0.55" pointer-events="none"/>
+          <rect class="pad-surface" x="-150" y="-74" width="300" height="148" rx="28" fill="url(#ps-pad)" stroke="url(#ps-pad-edge)" stroke-width="2.6"/>
+          <g clip-path="url(#ps-pad-clip)" pointer-events="none">
+            <rect x="-150" y="-74" width="300" height="148" fill="url(#ps-pad-weave)" opacity="0.55"/>
+            <ellipse cx="-62" cy="-46" rx="82" ry="30" fill="#fff" opacity="0.55" transform="rotate(-8 -62 -46)"/>
+            <path d="M -150 62 C -90 72 90 72 150 62" fill="none" stroke="#98a5b8" stroke-opacity="0.4" stroke-width="3"/>
+          </g>
+          <rect x="-139" y="-63" width="278" height="126" rx="20" fill="none" stroke="#fff" stroke-opacity="0.75" stroke-width="1.7" pointer-events="none"/>
+          <rect class="hit-area" x="-150" y="-74" width="300" height="148" rx="28"/>
+        </g>
+      </g>
+
+      <!-- face buttons (triangle, circle, cross, square) -->
+      <g class="face-cluster" transform="translate(1046 322)">
+        <g class="btn ps-face" data-control="button" data-bit="y" transform="translate(0 -84)">
+          <g class="face-press">
+            <circle class="ps-face-cap" r="37" fill="url(#ps-face)" stroke="#b0bbc8" stroke-width="2.7"/>
+            <circle r="30.5" fill="none" stroke="#8e9bb0" stroke-opacity="0.35" stroke-width="1.5" pointer-events="none"/>
+            <ellipse cx="-12" cy="-20" rx="17" ry="7.5" fill="#fff" opacity="0.75" pointer-events="none"/>
+            <polygon class="sym-tri" points="0,-14 16,12 -16,12" fill="none" stroke="#18b3a2" stroke-width="5.8" stroke-linejoin="round" stroke-linecap="round" pointer-events="none"/>
+            <circle class="hit" r="52"/>
+          </g>
+        </g>
+        <g class="btn ps-face" data-control="button" data-bit="b" transform="translate(84 0)">
+          <g class="face-press">
+            <circle class="ps-face-cap" r="37" fill="url(#ps-face)" stroke="#b0bbc8" stroke-width="2.7"/>
+            <circle r="30.5" fill="none" stroke="#8e9bb0" stroke-opacity="0.35" stroke-width="1.5" pointer-events="none"/>
+            <ellipse cx="-12" cy="-20" rx="17" ry="7.5" fill="#fff" opacity="0.75" pointer-events="none"/>
+            <circle class="sym-cir" r="13.2" fill="none" stroke="#ff4757" stroke-width="5.8" pointer-events="none"/>
+            <circle class="hit" r="52"/>
+          </g>
+        </g>
+        <g class="btn ps-face" data-control="button" data-bit="a" transform="translate(0 84)">
+          <g class="face-press">
+            <circle class="ps-face-cap" r="37" fill="url(#ps-face)" stroke="#b0bbc8" stroke-width="2.7"/>
+            <circle r="30.5" fill="none" stroke="#8e9bb0" stroke-opacity="0.35" stroke-width="1.5" pointer-events="none"/>
+            <ellipse cx="-12" cy="-20" rx="17" ry="7.5" fill="#fff" opacity="0.75" pointer-events="none"/>
+            <path class="sym-cross" d="M -12.2 -12.2 L 12.2 12.2 M 12.2 -12.2 L -12.2 12.2" fill="none" stroke="#2f7df6" stroke-width="5.8" stroke-linecap="round" pointer-events="none"/>
+            <circle class="hit" r="52"/>
+          </g>
+        </g>
+        <g class="btn ps-face" data-control="button" data-bit="x" transform="translate(-84 0)">
+          <g class="face-press">
+            <circle class="ps-face-cap" r="37" fill="url(#ps-face)" stroke="#b0bbc8" stroke-width="2.7"/>
+            <circle r="30.5" fill="none" stroke="#8e9bb0" stroke-opacity="0.35" stroke-width="1.5" pointer-events="none"/>
+            <ellipse cx="-12" cy="-20" rx="17" ry="7.5" fill="#fff" opacity="0.75" pointer-events="none"/>
+            <rect class="sym-sq" x="-12" y="-12" width="24" height="24" rx="2.6" fill="none" stroke="#ff5fb0" stroke-width="5.8" pointer-events="none"/>
+            <circle class="hit" r="52"/>
+          </g>
+        </g>
+      </g>
+
+      <!-- PS button -->
+      <g class="btn ps-logo-btn" data-control="button" data-bit="guide" transform="translate(720 478)">
+        <circle class="ps-logo-halo" r="54" fill="url(#ps-halo-grad)"/>
+        <g class="logo-press">
+          <circle class="ps-logo-bg" r="28" fill="url(#ps-logo-face)" stroke="#3c4554" stroke-width="2.3"/>
+          <path d="M -19.5 -12.5 A 24 24 0 0 1 8 -23" fill="none" stroke="#fff" stroke-opacity="0.2" stroke-width="2.1" stroke-linecap="round" pointer-events="none"/>
+          <g class="ps-logo-mark" transform="translate(-13.45 -13.45) scale(1.121)" fill="#eef2f8" pointer-events="none">
+            <path d="M8.984 2.596v17.547l3.915 1.261V6.688c0-.69.304-1.151.794-.991.636.18.76.814.76 1.505v5.875c2.441 1.193 4.362-.002 4.362-3.152 0-3.237-1.126-4.675-4.438-5.827-1.307-.448-3.728-1.186-5.39-1.502zm4.656 16.241l6.296-2.275c.715-.258.826-.625.246-.818-.586-.192-1.637-.139-2.357.123l-4.205 1.5V14.98l.24-.085s1.201-.42 2.913-.615c1.696-.18 3.785.03 5.437.661 1.848.601 2.04 1.472 1.576 2.072-.465.6-1.622 1.036-1.622 1.036l-8.544 3.107V18.86zM1.807 18.6c-1.9-.545-2.214-1.668-1.352-2.32.801-.586 2.16-1.052 2.16-1.052l5.615-2.013v2.313L4.205 17c-.705.271-.825.632-.239.826.586.195 1.637.15 2.343-.12L8.247 17v2.074c-.12.03-.256.044-.39.073-1.939.331-3.996.196-6.038-.479z"/>
+          </g>
+        </g>
+        <circle class="hit" r="46"/>
+      </g>
+
+      <!-- microphone mute (decorative) -->
+      <g class="ps-mute" transform="translate(720 542)" pointer-events="none">
+        <rect x="-22" y="-10.5" width="44" height="21" rx="10.5" fill="#1c1f26" stroke="#3b434f" stroke-width="1.7"/>
+        <rect x="-18" y="-7.5" width="36" height="6" rx="3" fill="#fff" opacity="0.08"/>
+        <g fill="none" stroke="#b8c1ce" stroke-width="1.9" stroke-linecap="round">
+          <rect x="-3.4" y="-5.8" width="6.8" height="9.2" rx="3.4" fill="#b8c1ce" stroke="none"/>
+          <path d="M -6.2 0 A 6.2 6.2 0 0 0 6.2 0 M 0 6.2 V 8.8"/>
+        </g>
+      </g>
+    </svg>
+  </div>
+</div>
+
+<!-- =====================================================================
+     TOP BAR
+     ===================================================================== -->
+<header id="topbar">
+  <div class="brand" aria-hidden="true">
+    <span class="brand-mark">
+      <svg viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <rect x="2" y="7.5" width="24" height="14" rx="7" stroke="currentColor" stroke-width="2"/>
+        <path d="M8.2 11.6v5.8M5.3 14.5h5.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="18.2" cy="12.6" r="1.5" fill="currentColor"/>
+        <circle cx="21.2" cy="15.8" r="1.5" fill="currentColor"/>
+      </svg>
+    </span>
+    <span class="brand-word">PAD<em>LINK</em></span>
+  </div>
+
+  <div id="status" class="status" data-state="connecting" role="status" aria-live="polite">
+    <span class="dot"></span><span id="statusText">Connecting&hellip;</span>
+  </div>
+
+  <div class="skin-switch" id="skinSwitch" role="tablist" aria-label="Controller layout">
+    <button type="button" role="tab" data-skin="xbox" class="active" aria-selected="true">XBOX</button>
+    <button type="button" role="tab" data-skin="playstation" aria-selected="false">PLAYSTATION</button>
+  </div>
+
+  <span class="bar-tip" id="barTip" aria-hidden="true">Drag sticks &middot; click buttons</span>
+
+  <button type="button" class="icon-btn" id="btnHelp" aria-label="How to play" title="How to play">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9.2"/>
+      <path d="M9.4 9.2a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.3-2.6 3.7"/>
+      <circle cx="12" cy="17.1" r="0.6" fill="currentColor" stroke="none"/>
+    </svg>
+  </button>
+  <button type="button" class="icon-btn" id="btnFull" aria-label="Toggle fullscreen" title="Fullscreen">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4.5 9.5V4.5h5M19.5 9.5v-5h-5M4.5 14.5v5h5M19.5 14.5v5h-5"/>
+    </svg>
+  </button>
+</header>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<!-- =====================================================================
+     HELP SHEET
+     ===================================================================== -->
+<div id="help" class="overlay hidden" role="dialog" aria-modal="true" aria-label="How to play">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div class="sheet-titles">
+        <h2>How to play</h2>
+        <p class="sheet-sub">PadLink turns this screen into a real gamepad for your PC</p>
+      </div>
+      <button type="button" class="icon-btn" id="btnHelpClose" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <div class="tip-grid">
+        <div class="tip"><b>Shadow Clash</b><span>Open the built-in 3D fighting game on your PC at <a href="/game" target="_blank" rel="noopener">/game</a>. For 1v1, a second phone can open <em>/pad2</em> (e.g. <em>http://PC-IP:8765/pad2</em>) to become Player 2.</span></div>
+        <div class="tip"><b>Sticks</b><span>Drag to move. Quick-tap a stick for <kbd>L3</kbd> / <kbd>R3</kbd>.</span></div>
+        <div class="tip"><b>Triggers</b><span>Press for full force. Slide your finger down for analog pressure.</span></div>
+        <div class="tip"><b>D-pad</b><span>Press or slide toward the corners for diagonals.</span></div>
+        <div class="tip"><b>Layouts</b><span>Xbox and PlayStation replicas map 1:1 &mdash; <kbd>A</kbd>=&#x2715;, <kbd>B</kbd>=&#x25CB;, <kbd>X</kbd>=&#x25A1;, <kbd>Y</kbd>=&#x25B3;.</span></div>
+        <div class="tip tip-desktop"><b>On this PC</b><span>Use your mouse: click a button, or press and drag a stick. Sticks spring back when released.</span></div>
+        <div class="tip tip-desktop"><b>Fullscreen</b><span>Click the fullscreen button (or press <kbd>F11</kbd>) for a bigger controller.</span></div>
+        <div class="tip"><b>Wi-Fi</b><span>Phone and PC on the same Wi-Fi. Keep this page open &mdash; it reconnects by itself.</span></div>
+        <div class="tip"><b>Bluetooth</b><span>Pair the phone with the PC, switch on <em>Bluetooth tethering</em>, then open the Bluetooth address shown in the PC window.</span></div>
+        <div class="tip"><b>Status</b><span>Green dot = live, with round-trip latency. 3&ndash;12&nbsp;ms on Wi-Fi is normal.</span></div>
+        <div class="tip"><b>One controller</b><span>Only one screen controls the game at a time &mdash; the last screen you touch takes over.</span></div>
+        <div class="tip"><b>Pro tip</b><span>Tap fullscreen, hold in landscape, or add this page to your home screen for an app-like feel.</span></div>
+        <div class="tip"><b>Light bar</b><span>On the PlayStation layout, the light bar glows brighter as you press touchpad, triggers and buttons.</span></div>
+      </div>
+      <div class="sheet-foot">
+        <label class="toggle">
+          <input type="checkbox" id="chkHaptics" checked>
+          <span class="track" aria-hidden="true"></span>
+          <span class="label">Haptic feedback</span>
+        </label>
+        <p class="fine" id="helpBackend"></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =====================================================================
+     PORTRAIT BLOCKER (touch phones only - toggled by app.js)
+     ===================================================================== -->
+<div id="rotate">
+  <div class="rotate-box">
+    <svg viewBox="0 0 120 90" aria-hidden="true">
+      <rect x="44" y="14" width="34" height="62" rx="7" fill="none" stroke="currentColor" stroke-width="3"/>
+      <circle cx="61" cy="68" r="2.2" fill="currentColor"/>
+      <path d="M 20 46 C 20 30 34 20 48 19" fill="none" stroke="#9bf00b" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 8"/>
+      <path d="M 100 44 C 100 60 86 70 72 71" fill="none" stroke="#42b8ff" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 8"/>
+      <g transform="translate(88 22) rotate(90)">
+        <rect x="-17" y="-31" width="34" height="62" rx="7" fill="#0b0f16" stroke="currentColor" stroke-width="3"/>
+        <circle cx="0" cy="23" r="2.2" fill="currentColor"/>
+      </g>
+    </svg>
+    <p>Rotate your phone to landscape</p>
+    <small>PadLink needs both thumbs</small>
+  </div>
+</div>
+
+<script src="/assets/app.js"></script>
+</body>
+</html>

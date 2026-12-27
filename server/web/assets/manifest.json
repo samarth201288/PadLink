@@ -1,0 +1,20 @@
+{
+  "name": "PadLink Controller",
+  "short_name": "PadLink",
+  "description": "Turn your phone or browser into a wireless gamepad for your PC.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#05070c",
+  "theme_color": "#05070c",
+  "icons": [
+    {
+      "src": "/assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

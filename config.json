@@ -1,0 +1,33 @@
+{
+    "port": 8765,
+    "backend": "auto",
+    "deadzone": 0.08,
+    "trigger_deadzone": 0.02,
+    "input_timeout_seconds": 0.8,
+    "mouse_sensitivity": 1100,
+    "keyboard": {
+        "ls_up": "w",
+        "ls_down": "s",
+        "ls_left": "a",
+        "ls_right": "d",
+        "a": "space",
+        "b": "ctrl",
+        "x": "r",
+        "y": "e",
+        "lb": "q",
+        "rb": "f",
+        "back": "tab",
+        "start": "esc",
+        "guide": "m",
+        "l3": "shift",
+        "r3": "v",
+        "share": "tab",
+        "touchpad": "tab",
+        "lt_mouse": "right",
+        "rt_mouse": "left",
+        "dpad_up": "up",
+        "dpad_down": "down",
+        "dpad_left": "left",
+        "dpad_right": "right"
+    }
+}

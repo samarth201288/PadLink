@@ -1,0 +1,21 @@
+# Python environment and bytecode
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Runtime logs
+diag.log
+diag.err
+*.log
+
+# Distribution archives / local backups
+*.zip
+*.7z
+
+# Editors and operating system files
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
