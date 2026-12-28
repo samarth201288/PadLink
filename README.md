@@ -220,12 +220,54 @@ and use the IP address printed by `start.bat` (never type `127.0.0.1` on a phone
 
 ### Graphics, physics and feel
 
-- **Shadow Fight 2 night look:** a deep midnight-navy sky with moonlit storm
-  clouds, a faint aurora ribbon and distant lightning, a large full moon hung in
-  a valley of near-black mountain ridges, black pagoda and torii silhouettes
-  with only a few warmly lit paper windows, dark maple trees and drifting ground
-  mist. Reed silhouettes frame the screen corners and a cinematic vignette with
-  film grain and teal-shadow / warm-highlight grading wraps every frame.
+Shadow Clash is rendered in real time with a modern cinematic pipeline. It runs
+fully in the browser and every asset is generated procedurally at load (no
+texture, HDRI or model downloads).
+
+- **1. PBR materials:** physically based stone, lacquered wood, roof slate,
+  armour, steel, rope, cloth and water — albedo, normal, roughness and metalness
+  maps, clearcoat on lacquered roofs, armour and android plating, cloth sheen on
+  uniforms, banners and scarves.
+- **2. Ridged fractal terrain:** a hand-built noise landform — flat shrine
+  plateau, steep ridged mountain ranges on both flanks, a deep bay and far shore
+  with flat-topped rocky islets that carry the pagodas and the torii.
+- **3. Procedural foliage:** instanced crossed-card maple canopies around the
+  trees and dry grass tufts on the plateau, with palette variation and wind sway
+  in the vertex shader.
+- **4. Particle simulation:** GPU point-sprite simulations — brazier sparks,
+  fireflies, falling and landing leaves (they settle on the ground and rest),
+  plus embers and petals.
+- **5. Procedural city:** a procedural night skyline around the far shore —
+  extruded towers with a generated window-light atlas, neon signboards with
+  glyphs and blinking rooftop beacons.
+- **6. Screen-space reflections:** depth-ray-marched reflections on the wet
+  arena slate, with Fresnel weighting, softening with distance and sky fallback.
+- **7. Ocean wave spectrum:** an 8-wave Gerstner spectrum with deep-water
+  dispersion, analytic normals, Fresnel sky reflection, moon-glitter path,
+  lightning response and a planar reflection pass.
+- **8. Ray-marched vapor:** volumetric steam marched through a bounded volume
+  (vent plumes, rune-ring steam, side mist), lit warm from the braziers and cool
+  from the moon, with depth occlusion and wispy noise.
+- **9. Volumetric clouds:** the sky marches a cloud slab toward the moon and
+  back-lights it, with domain-warped fbm billows, shadowed bellies, silver-lit
+  crowns, aurora ribbons and lightning flashes.
+- **10. God rays:** a screen-space radial light march from each pixel toward the
+  moon, depth-masked so the moon, halo, clouds and skyline scatter into shafts
+  while fighters, trees and walls cut them off.
+- **11. Anamorphic lens:** horizontal lens-flare streaks on the brightest
+  highlights, applied after tone mapping.
+- **12. Soft shadows:** VSM moon shadows with wide blur radius and blur samples,
+  so the shadows cast by the fighters, braziers and trees have soft penumbrae.
+- **13. HDRI lighting:** a procedural half-float equirectangular night sky with
+  an HDR moon, storm bands, brazier pools and city glow, prefiltered through
+  PMREM as image-based lighting for every PBR material.
+- **14. Planar reflection:** the ocean mirrors sky, moon, arena lights and the
+  city from a camera flipped about the water plane (full quality only).
+- **15. Volumetric fog:** analytic exponential height fog with drifting density,
+  warm low-level breeze glow around the arena and lightning brightening.
+- **16. Colour grading:** a generated 3D LUT (16³, stored as a 256×16 strip)
+  with filmic teal-shadow / warm-highlight balance, subtle chromatic aberration,
+  exposure flash, vignette and film grain.
 - **Arena:** a dark wet-slate courtyard with an ember-gold rune ring (slowly
   rotating and breathing), tall braziers with fine ember flames, dim stone
   lanterns, crimson petals and drifting embers, soft bloom on the brightest
@@ -233,10 +275,9 @@ and use the IP address printed by `start.bat` (never type `127.0.0.1` on a phone
 - **Fighters:** rim-lit silhouettes — dark charcoal, crimson and indigo outfits
   with a Fresnel edge glow (red for KAZE, cyan for RONIN-9) plus crimson and
   blue back-rim spotlights, so they stand out against the night even at low
-  graphics quality.
-- **Fighters (continued):** a charged shadow aura when the Shadow Blast meter is full,
-  velocity-driven scarf and headband motion, body lean while sprinting, dashing,
-  jumping and reeling from hits, and heavier landing dust.
+  graphics quality. A charged shadow aura appears when the Shadow Blast meter
+  is full, scarves and headbands follow velocity, bodies lean while sprinting,
+  dashing, jumping and reeling from hits, and landings kick up heavier dust.
 - **Physics:** heavy knockbacks bounce fighters off the arena walls with sparks
   and camera shake; heavy hits and guard breaks push the camera in for impact.
 - **Low latency:** the game feed forwards phone input the instant a frame arrives
@@ -245,14 +286,20 @@ and use the IP address printed by `start.bat` (never type `127.0.0.1` on a phone
 
 ### Graphics quality
 
-Shadow Clash adapts automatically: on a strong graphics card it renders at full
-resolution with bloom, soft shadows, all lights and the full sky shader; on weak
-or built-in graphics (Intel HD/UHD and similar) it starts in a lighter mode and
-scales resolution, shadows, lights, sky detail and post-processing to hold a
-playable frame rate. The night look is built into the scene itself (dark
-materials, sky, moon, silhouettes, Fresnel rims, vignette overlay and cheap
-directional rim lights on the lightest path), so the weak-GPU mode keeps the
-same mood without bloom or post-processing.
+Shadow Clash adapts automatically between three quality tiers and can move
+between them while you play:
+
+| Tier | When it is used | What you get |
+| --- | --- | --- |
+| **Full** | Discrete or strong integrated graphics | Everything above: HDRI image-based lighting, planar ocean reflection, screen-space reflections, VSM soft shadows, 8-wave ocean, 12-slice volumetric clouds with aurora, ray-marched vapor, volumetric fog + god rays, anamorphic streaks, bloom and LUT colour grading. |
+| **Reduced** | Mid-range laptops | Same post-processing look with cheaper settings: 8 cloud slices, 6 ocean waves, no SSR, no planar reflection, 1024 shadows, fewer foliage/particles, fewer god-ray/vapor steps. |
+| **Light** | Weak or built-in graphics (Intel HD/UHD and similar) | Direct rendering without the post chain: reduced terrain, city and foliage density, 3-wave ocean, a single-layer cloud deck, the four-cheapest particle fields, bake-style lighting, directional rim lights and drifting mist sprites; no IBL env map, clearcoat or sheen. |
+
+On a weak GPU the game starts in Light mode, and if the frame rate drops it
+steps down automatically (and steps back up when there is headroom). The night
+look is built into the scene itself — dark PBR materials, sky, moon, scaled
+city skyline, silhouettes, Fresnel rims and fog — so the Light tier keeps the
+same mood at a fraction of the cost.
 
 `http://127.0.0.1:8765/api/game/info` returns the phone, second-phone and game
 URLs for the current network. The game is fully self-contained (Three.js is
@@ -471,9 +518,11 @@ PadLink/
 │           ├─ fighter.js    fighter rig, moves, hitboxes, guard, projectiles, wall bounce, revive
 │           ├─ ai.js         RONIN-9 robot AI (NOVICE / WARRIOR / MASTER) + passive sparring mode
 │           ├─ input.js      phone feed, keyboard and PC gamepad input for both players
-│           ├─ arena.js      shrine arena, sky shader, lighting, rune ring, renderer, adaptive quality
-│           ├─ models.js     procedural fighter models (KAZE, RONIN-9, ONI)
-│           ├─ textures.js   procedural textures (floor, cloth, metal, banners, rune ring)
+│           ├─ arena.js      shrine arena, sky / cloud shader, lighting, render frame pipeline, adaptive quality
+│           ├─ world.js      fractal terrain, procedural city, ocean spectrum + planar reflection, foliage, particle sims
+│           ├─ postfx.js     SSR, volumetric fog + god rays, ray-marched vapor, anamorphic lens, LUT grade passes
+│           ├─ models.js     procedural fighter models (KAZE, RONIN-9, ONI) with physical materials
+│           ├─ textures.js   procedural PBR textures, night HDRI, city atlas, foliage, colour-grading LUT
 │           ├─ fx.js         hit sparks, trails, shockwaves
 │           └─ audio.js      procedural WebAudio music and sound effects
 └─ .venv                     Python environment (created by start.bat/setup.bat)

@@ -59,20 +59,23 @@ function buildNinja(T, P) {
   const rig = makeRig(body);
   const flashMats = [];
   const rimC = P.rim;
+  // physical materials whenever a PBR lobe is requested (clearcoat lacquer on plates,
+  // sheen on woven cloth); plain MeshStandardMaterial otherwise keeps L2 shaders lean
   const M = (opts, flash = true, rimK = 1, rimPow = 2.3) => {
-    const m = new THREE.MeshStandardMaterial(opts);
+    const physical = opts.clearcoat !== undefined || opts.sheen !== undefined;
+    const m = physical ? new THREE.MeshPhysicalMaterial(opts) : new THREE.MeshStandardMaterial(opts);
     if (flash && !(opts.emissiveIntensity > 0.2)) {
       flashMats.push({ mat: m, e: m.emissive.clone(), i: m.emissiveIntensity });
       addRim(m, rimC, rimK, rimPow);
     }
     return m;
   };
-  const cloth = M({ color: P.cloth, roughness: 0.86, metalness: 0.04, bumpMap: T.clothBump, bumpScale: 0.025, envMapIntensity: 0.35 }, true, 0.92, 2.3);
-  const clothAccent = M({ color: P.accent, roughness: 0.8, metalness: 0.05, bumpMap: T.clothBump, bumpScale: 0.02, envMapIntensity: 0.45 }, true, 0.82, 2.4);
-  const armor = M({ color: P.armor, roughness: 0.34, metalness: 0.78, roughnessMap: T.metalRough, envMapIntensity: 1.0 }, true, 0.42, 2.8);
-  const armorDark = M({ color: P.armorDark, roughness: 0.4, metalness: 0.7, roughnessMap: T.metalRough, envMapIntensity: 0.9 }, true, 0.6, 2.6);
-  const trim = M({ color: P.trim, roughness: 0.28, metalness: 0.9, envMapIntensity: 1.2 }, true, 0.25, 3.0);
-  const leather = M({ color: P.leather, roughness: 0.72, metalness: 0.12, bumpMap: T.clothBump, bumpScale: 0.03 }, true, 0.92, 2.4);
+  const cloth = M({ color: P.cloth, roughness: 0.86, metalness: 0.04, bumpMap: T.clothBump, bumpScale: 0.025, envMapIntensity: 0.35, sheen: 0.75, sheenRoughness: 0.72, sheenColor: new THREE.Color(0.55, 0.6, 0.78) }, true, 0.92, 2.3);
+  const clothAccent = M({ color: P.accent, roughness: 0.8, metalness: 0.05, bumpMap: T.clothBump, bumpScale: 0.02, envMapIntensity: 0.45, sheen: 0.9, sheenRoughness: 0.58, sheenColor: new THREE.Color(0.95, 0.62, 0.58) }, true, 0.82, 2.4);
+  const armor = M({ color: P.armor, roughness: 0.34, metalness: 0.78, roughnessMap: T.metalRough, envMapIntensity: 1.0, clearcoat: 0.55, clearcoatRoughness: 0.24 }, true, 0.42, 2.8);
+  const armorDark = M({ color: P.armorDark, roughness: 0.4, metalness: 0.7, roughnessMap: T.metalRough, envMapIntensity: 0.9, clearcoat: 0.45, clearcoatRoughness: 0.3 }, true, 0.6, 2.6);
+  const trim = M({ color: P.trim, roughness: 0.28, metalness: 0.9, envMapIntensity: 1.2, clearcoat: 0.45, clearcoatRoughness: 0.14 }, true, 0.25, 3.0);
+  const leather = M({ color: P.leather, roughness: 0.72, metalness: 0.12, bumpMap: T.clothBump, bumpScale: 0.03, clearcoat: 0.22, clearcoatRoughness: 0.48 }, true, 0.92, 2.4);
   const skin = M({ color: 0x2a1d19, roughness: 0.78, metalness: 0.05 }, true, 0.5, 2.6);
   const glowMat = M({ color: 0x1a0406, emissive: new THREE.Color(P.glow), emissiveIntensity: 3.4, roughness: 0.3, metalness: 0.2 }, false);
 
@@ -208,7 +211,8 @@ function buildRobot(T) {
   const rig = makeRig(body);
   const flashMats = [];
   const M = (opts, flash = true, rimK = 1, rimPow = 2.4) => {
-    const m = new THREE.MeshStandardMaterial(opts);
+    const physical = opts.clearcoat !== undefined || opts.sheen !== undefined;
+    const m = physical ? new THREE.MeshPhysicalMaterial(opts) : new THREE.MeshStandardMaterial(opts);
     if (flash && !(opts.emissiveIntensity > 0.2)) {
       flashMats.push({ mat: m, e: m.emissive.clone(), i: m.emissiveIntensity });
       addRim(m, RIM, rimK, rimPow);
@@ -216,12 +220,13 @@ function buildRobot(T) {
     return m;
   };
   const RIM = 0xff6420;
-  const steel = M({ color: 0x343c4a, roughness: 0.34, metalness: 0.93, roughnessMap: T.metalRough, envMapIntensity: 1.15 }, true, 0.36, 2.9);
-  const steelDark = M({ color: 0x12151c, roughness: 0.42, metalness: 0.88, roughnessMap: T.metalRough, envMapIntensity: 0.95 }, true, 0.72, 2.5);
-  const steelLight = M({ color: 0x6c7787, roughness: 0.25, metalness: 0.96, envMapIntensity: 1.25 }, true, 0.22, 3.2);
+  // painted / oiled android plating gets a clearcoat lobe over the brushed metal
+  const steel = M({ color: 0x343c4a, roughness: 0.34, metalness: 0.93, roughnessMap: T.metalRough, envMapIntensity: 1.15, clearcoat: 0.62, clearcoatRoughness: 0.2 }, true, 0.36, 2.9);
+  const steelDark = M({ color: 0x12151c, roughness: 0.42, metalness: 0.88, roughnessMap: T.metalRough, envMapIntensity: 0.95, clearcoat: 0.5, clearcoatRoughness: 0.26 }, true, 0.72, 2.5);
+  const steelLight = M({ color: 0x6c7787, roughness: 0.25, metalness: 0.96, envMapIntensity: 1.25, clearcoat: 0.55, clearcoatRoughness: 0.14 }, true, 0.22, 3.2);
   const rubber = M({ color: 0x08090c, roughness: 0.86, metalness: 0.1, envMapIntensity: 0.3 }, true, 1.05, 2.2);
-  const red = M({ color: 0x8a181b, roughness: 0.36, metalness: 0.6, envMapIntensity: 0.9 }, true, 0.5, 2.6);
-  const brass = M({ color: 0x8a6a38, roughness: 0.3, metalness: 0.94, envMapIntensity: 1.25 }, true, 0.25, 3.0);
+  const red = M({ color: 0x8a181b, roughness: 0.36, metalness: 0.6, envMapIntensity: 0.9, clearcoat: 0.85, clearcoatRoughness: 0.12 }, true, 0.5, 2.6);
+  const brass = M({ color: 0x8a6a38, roughness: 0.3, metalness: 0.94, envMapIntensity: 1.25, clearcoat: 0.4, clearcoatRoughness: 0.18 }, true, 0.25, 3.0);
   const ember = M({ color: 0x2a0c02, emissive: new THREE.Color(0xff5a1c), emissiveIntensity: 3.8, roughness: 0.3, metalness: 0.2 }, false);
   const hot = M({ color: 0x301a02, emissive: new THREE.Color(0xffb03a), emissiveIntensity: 4.6, roughness: 0.25, metalness: 0.2 }, false);
   const { hips, torso, head, arms, legs } = rig;

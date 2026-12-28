@@ -1556,6 +1556,7 @@ async function init() {
   ROBOT = new Fighter({ id: 2, name: 'RONIN-9', kind: 'robot', x: 1.18, facing: -1, model: modelRobot, textures: arena.tex, scene: arena.scene, fxColor: 0xffa040, shieldColor: 0x7fd4ff, tag: 'P2' });
   ONI = new Fighter({ id: 2, name: 'ONI', kind: 'oni', x: 1.18, facing: -1, model: modelOni, textures: arena.tex, scene: arena.scene, fxColor: 0x4fb4ff, shieldColor: 0x8fd8ff, tag: 'P2' });
   F2 = ROBOT;
+  arena._applyPerfMaterials(arena._perfLevel || 0);
   mark('fighters');
   robotAI = new RobotAI(G.difficulty);
   input = new InputManager();

@@ -2,42 +2,16 @@
 // Shadow Clash — moonlit arena, lighting, atmosphere and post-processing
 // =====================================================================
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import {
   rng, makeFloorTextures, makeClothBump, makeMetalRough, makeGlowTexture, makeFireTexture,
   makePetalTexture, makeShockwaveTexture, makeMoonTexture, makeBannerTexture, makeShieldTexture,
   makePuffTexture, makeRuneRingTexture, makeWindowTexture,
+  makeStoneTextures, makeNightHDRI, makeCityTextures, makeLeafTexture, makeGrassTexture, makeGradeLUT,
 } from './textures.js';
-
-// Night-noir grade: crushed blue shadows, warm highlights, heavy cinematic vignette.
-const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVignette: { value: 0.62 }, uGrain: { value: 0.03 } },
-  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float uTime; uniform float uVignette; uniform float uGrain; varying vec2 vUv;
-    float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
-    void main(){
-      vec4 c = texture2D(tDiffuse, vUv);
-      float lum = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
-      // gentle contrast S-curve (keeps highlights, deepens the night)
-      c.rgb = mix(c.rgb, c.rgb * c.rgb * (3.0 - 2.0 * c.rgb), 0.34);
-      // take a little red out of the mid-tones so the night reads blue, not pink
-      c.rgb.b += (1.0 - lum) * 0.012;
-      // split-tone: teal shadows, warm highlights
-      c.rgb += vec3(-0.020, 0.006, 0.032) * (1.0 - lum) + vec3(0.026, 0.006, -0.016) * lum;
-      vec2 q = vUv - 0.5;
-      float d = length(q * vec2(1.06, 1.26));
-      float vig = smoothstep(0.30, 0.84, d);
-      c.rgb *= 1.0 - uVignette * vig;
-      float n = hash(gl_FragCoord.xy * 0.71 + fract(uTime) * 113.0) - 0.5;
-      c.rgb += n * uGrain * (1.0 - 0.45 * lum) * (1.0 - vig * 0.6);
-      gl_FragColor = vec4(clamp(c.rgb, 0.0, 1.0), 1.0);
-    }`,
-};
+import { makeSSRPass, makeAtmospherePass, makeVaporPass, makeAnamorphicPass, makeGradePass } from './postfx.js';
+import { buildTerrain, buildCity, buildOcean, buildFoliage, buildParticleSims, terrainHeight } from './world.js';
 
 function hdrColor(r, g, b) { return new THREE.Color().setRGB(r, g, b); }
 
@@ -51,7 +25,7 @@ export class Arena {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.12;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.VSMShadowMap;
     this.pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
     this._direct = false;
     this.weakGpu = false;
@@ -64,8 +38,9 @@ export class Arena {
     } catch (e) { /* ignore */ }
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0x050a16, 0.019);
-    this.camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 240);
+    // lighter exponential base haze — the dedicated volumetric pass adds the dense ground layer
+    this.scene.fog = new THREE.FogExp2(0x050a16, 0.0072);
+    this.camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 260);
     this.camera.position.set(0, 2.1, 10.6);
     this.camera.lookAt(0, 1.25, 0);
 
@@ -82,21 +57,32 @@ export class Arena {
     this._nextFlash = 9 + Math.random() * 9;
     this._flashT = 0;
     this._flashDur = 0.5;
+    this._flashK = 0;
+    this._moonWorld = new THREE.Vector3(-7.6, 5.95, -46);
+    this._viewProj = new THREE.Matrix4();
+    this._invVP = new THREE.Matrix4();
+    this._moonNdc = new THREE.Vector3();
+    this.world = {};
 
     this._makeTextures();
     this._makeEnvironment();
     this._buildSky();
     this._buildBackdrop();
+    this.world.terrain = buildTerrain(this.scene);
+    this.world.city = buildCity(this.scene, this.tex, hdrColor);
+    this.world.ocean = buildOcean(this.scene, this.scene.fog.color);
     this._buildArena();
     this._buildTrees();
+    this.world.foliage = buildFoliage(this.scene, this.tex);
     this._buildBanners();
     this._buildLights();
+    this.world.particles = buildParticleSims(this.scene, this.tex);
     this._mergeStatic();
     this._buildForeground();
     this._buildPost();
     this.resize();
     // weak / software GPUs start directly in the lightest mode
-    if (this.weakGpu) this.setPerfLevel(2);
+    this.setPerfLevel(this.weakGpu ? 2 : 0, true);
   }
 
   // ---------------------------------------------------------------- textures
@@ -113,28 +99,50 @@ export class Arena {
       puff: makePuffTexture(),
       rune: makeRuneRingTexture(),
       win: makeWindowTexture(),
+      stone: makeStoneTextures(this.aniso),
+      city: makeCityTextures(this.aniso),
+      leaf: makeLeafTexture(),
+      grass: makeGrassTexture(),
+      lut: makeGradeLUT(),
     };
     this.floorTex = makeFloorTextures(this.aniso);
   }
 
+  // HDRI image-based lighting: a procedural half-float equirectangular night
+  // sky (moon disc at true HDR intensity, storm banks, brazier pools, city glow)
+  // prefiltered through PMREM so every PBR material picks up real HDR reflections.
   _makeEnvironment() {
-    const env = new THREE.Scene();
-    env.background = new THREE.Color(0x05070f);
-    const add = (r, g, b, x, y, z, sx, sy, sz) => {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: hdrColor(r, g, b) }));
-      m.position.set(x, y, z); m.scale.set(sx, sy, sz); env.add(m);
-    };
-    add(0.15, 0.25, 0.70, 0, 8, -2, 11, 4, 11);        // cool night sky overhead
-    add(0.62, 0.28, 0.10, 5, 1.6, 3, 2.5, 2.5, 2.5);   // brazier fire left/front
-    add(0.55, 0.24, 0.085, -5, 1.5, 2, 2.2, 2.2, 2.2); // brazier fire right/front
-    add(0.55, 0.06, 0.085, -3, 2.2, -6, 4, 3, 1.5);    // crimson rim
-    add(0.035, 0.18, 0.72, 3.5, 2.4, -6, 4, 3, 1.5);   // cyan rim
-    add(0.12, 0.15, 0.28, 0, 4, 7, 3.5, 3.5, 2);       // faint cool front bounce
-    const pm = new THREE.PMREMGenerator(this.renderer);
-    const rt = pm.fromScene(env, 0.035, 0.1, 80);
-    this.scene.environment = rt.texture;
-    pm.dispose();
-    env.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+    this._envTex = makeNightHDRI(this.renderer);
+    this.scene.environment = this._envTex;
+    this._physMats = new Map();
+  }
+
+  // Weak-GPU path: drop the IBL env map and collapse clearcoat / sheen materials
+  // back to plain PBR so Intel integrated GPUs are not shading physical lobes on
+  // every pixel. Full levels restore the original values.
+  _applyPerfMaterials(level) {
+    const lean = level === 2;
+    this.scene.environment = lean ? null : (this._envTex || null);
+    if (!this._physMats) this._physMats = new Map();
+    this.scene.traverse((o) => {
+      const mat = o.material;
+      if (!mat) return;
+      const mats = Array.isArray(mat) ? mat : [mat];
+      for (const m of mats) {
+        if (!m || !m.isMeshPhysicalMaterial) continue;
+        let p = this._physMats.get(m);
+        if (!p) {
+          p = { clearcoat: m.clearcoat, clearcoatRoughness: m.clearcoatRoughness, sheen: m.sheen, sheenRoughness: m.sheenRoughness, sheenColor: m.sheenColor ? m.sheenColor.clone() : null };
+          this._physMats.set(m, p);
+        }
+        const cc = lean ? 0 : p.clearcoat, sh = lean ? 0 : p.sheen;
+        if (m.clearcoat !== cc || m.sheen !== sh) {
+          m.clearcoat = cc; m.sheen = sh;
+          if (!lean) { m.clearcoatRoughness = p.clearcoatRoughness; m.sheenRoughness = p.sheenRoughness; if (p.sheenColor) m.sheenColor.copy(p.sheenColor); }
+          m.needsUpdate = true;
+        }
+      }
+    });
   }
 
   // ---------------------------------------------------------------- sky
@@ -145,12 +153,12 @@ export class Arena {
         top: { value: new THREE.Color('#01020a') }, mid: { value: new THREE.Color('#050d1f') },
         horizon: { value: new THREE.Color('#0d1c38') }, glow: { value: new THREE.Color('#2b4a80') },
         glowDir: { value: new THREE.Vector3(-0.13, 0.14, -0.98).normalize() },
-        uTime: { value: 0 }, uFlash: { value: 0 }, uDetail: { value: 4 },
+        uTime: { value: 0 }, uFlash: { value: 0 }, uDetail: { value: 4 }, uCloudSteps: { value: 10 },
       },
       vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `
         varying vec3 vDir; uniform vec3 top; uniform vec3 mid; uniform vec3 horizon; uniform vec3 glow; uniform vec3 glowDir;
-        uniform float uTime; uniform float uFlash; uniform float uDetail;
+        uniform float uTime; uniform float uFlash; uniform float uDetail; uniform int uCloudSteps;
         float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         float noise(vec2 p){
           vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -162,41 +170,88 @@ export class Arena {
           for (int i = 0; i < 4; i++) { if (float(i) >= oct) break; v += a * noise(p); p = p * 2.03 + vec2(11.7, 5.3); a *= 0.5; }
           return v;
         }
+        // One slice of the cloud layer: billowing cumulus shapes from domain-warped fbm.
+        // hN = 0 at the cloud base, 1 at the top of the deck.
+        float cloudSlice(vec2 uv, float hN, float oct){
+          vec2 q = uv * (0.95 + hN * 0.5) + vec2(hN * 0.42, -hN * 0.27);
+          q += vec2(uTime * 0.0060, -uTime * 0.0036) * (0.55 + hN * 0.8);
+          float n1 = fbm(q + vec2(3.1, 1.7), oct);
+          float n2 = fbm(q * 2.15 + n1 * 1.45 - vec2(7.4, 2.2), oct);
+          float base = smoothstep(0.40, 0.76, n2) * (1.0 - 0.5 * hN);
+          float tower = smoothstep(0.48, 0.68, n1 + n2 * 0.35 - hN * 0.42) * 0.55;
+          return clamp(base + tower * (0.6 + 0.4 * n2), 0.0, 1.0);
+        }
         void main(){
           vec3 d = normalize(vDir);
           float h = clamp(d.y * 0.5 + 0.5, 0.0, 1.0);
           vec3 c = mix(horizon, mid, smoothstep(0.485, 0.585, h));
           c = mix(c, top, smoothstep(0.56, 0.92, h));
-          float g = pow(max(dot(d, glowDir), 0.0), 7.0);
-          c += glow * g * 0.85;
-          if (d.y > -0.02) {
-            // projected cloud / nebula coordinates drift slowly across the dome
-            vec2 uv = d.xz / (d.y + 0.3);
-            vec2 drift = vec2(uTime * 0.0065, -uTime * 0.0042);
-            float n1 = fbm(uv * 1.05 + drift + 3.1, uDetail);
-            float n2 = fbm(uv * 2.15 - drift * 1.6 + n1 * 1.5 - 7.4, uDetail);
-            float lift = smoothstep(-0.02, 0.16, d.y);
-            float cloud = smoothstep(0.42, 0.82, n2) * lift * (1.0 - 0.6 * smoothstep(0.55, 1.0, d.y));
-            // moonlit storm clouds: dark indigo bodies, pale silver edges facing the moon,
-            // and only a whisper of ember-red deep inside
-            float towardMoon = pow(max(dot(d, glowDir), 0.0), 2.0);
-            vec3 cloudCol = mix(vec3(0.035, 0.06, 0.13), vec3(0.13, 0.2, 0.38), n1)
-                          + vec3(0.34, 0.32, 0.30) * towardMoon * 0.38
-                          + vec3(0.30, 0.07, 0.08) * pow(n2, 3.0) * 0.5;
-            c = mix(c, cloudCol, cloud * 0.66);
-            // faint teal aurora ribbons high above the horizon (full quality only)
-            if (uDetail > 2.5) {
-              float a = fbm(vec2(d.x * 2.1 + uTime * 0.028, d.z * 1.35 - uTime * 0.014), 3.0);
-              float ribbon = smoothstep(0.54, 0.74, a) * smoothstep(0.2, 0.48, d.y) * (1.0 - 0.6 * smoothstep(0.62, 0.98, d.y));
-              c += mix(vec3(0.05, 0.36, 0.38), vec3(0.16, 0.12, 0.44), a) * ribbon * 0.17;
+          float g = pow(max(dot(d, glowDir), 0.0), 9.0);
+          c += glow * g * 0.42;
+          if (d.y > 0.012) {
+            // ---- volumetric clouds: march a cloud slab between direction-heights 0.055 and 0.60
+            int N = uCloudSteps;
+            float yTop = 0.60, yBot = 0.055;
+            float dy = max(d.y, 0.028);
+            float t0 = yBot / dy, t1 = yTop / dy;
+            float ds = (t1 - t0) / float(max(N, 1));
+            float dither = (N > 4) ? (hash(gl_FragCoord.xy + fract(uTime) * 17.0) * 0.65 + 0.175) : 0.5;
+            float t = t0 + ds * dither;
+            vec2 uv0 = d.xz / (d.y + 0.26);
+            float towardMoon = pow(max(dot(d, glowDir), 0.0), 2.5);
+            float oct = uDetail > 2.5 ? 3.0 : 2.0;
+            vec2 lstep = normalize(glowDir.xz - d.xz * 0.5 + vec2(0.0001)) * 0.16;
+            float edgeFade = smoothstep(0.0, 0.10, d.y) * (1.0 - 0.45 * smoothstep(0.42, 0.8, d.y));
+            if (N <= 4) {
+              // weak-GPU cloud deck: one projected layer with a fake light sample toward
+              // the moon instead of a slab march (smooth, cheap, no stepped blobs)
+              float dens = cloudSlice(uv0, 0.42, oct);
+              float densL = cloudSlice(uv0 + lstep, 0.72, oct);
+              float cov = smoothstep(0.16, 0.74, dens) * edgeFade;
+              float shadow = exp(-densL * 1.9);
+              vec3 body = mix(vec3(0.018, 0.032, 0.075), vec3(0.085, 0.13, 0.26), clamp(dens, 0.0, 1.0));
+              vec3 lit = body
+                       + vec3(0.30, 0.37, 0.58) * (0.25 + 0.75 * shadow) * (0.40 + 0.85 * towardMoon)
+                       + vec3(0.22, 0.05, 0.075) * pow(1.0 - shadow, 2.0) * 0.22
+                       + vec3(0.38, 0.50, 0.92) * uFlash * (0.6 + 0.9 * densL);
+              c = mix(c, lit, cov * (0.5 + 0.35 * dens) * (0.55 + 0.45 * smoothstep(0.05, 0.35, d.y)));
+            } else {
+              vec3 acc = vec3(0.0); float trans = 1.0;
+              for (int i = 0; i < 12; i++) {
+                if (i >= N) break;
+                vec3 p = d * t;
+                float hN = clamp((p.y - yBot) / (yTop - yBot), 0.0, 1.0);
+                float dens = cloudSlice(uv0, hN, oct);
+                if (dens > 0.015) {
+                  // short light-march toward the moon: shadowed bellies, silver-lit crowns
+                  float densL = cloudSlice(uv0 + lstep, clamp(hN + 0.18, 0.0, 1.0), oct * 0.67);
+                  float shadow = exp(-densL * 2.6);
+                  vec3 body = mix(vec3(0.012, 0.024, 0.062), vec3(0.065, 0.105, 0.22), 0.25 + 0.6 * hN);
+                  vec3 lit = body
+                           + vec3(0.32, 0.39, 0.60) * (0.22 + 0.78 * shadow) * (0.38 + 0.92 * towardMoon) * (0.4 + 0.75 * hN)
+                           + vec3(0.24, 0.055, 0.08) * pow(densL, 2.0) * 0.26
+                           + vec3(0.40, 0.52, 0.95) * uFlash * (0.55 + 1.0 * densL) * 1.25;
+                  float a = dens * ds * 0.44 * edgeFade;
+                  acc += trans * lit * a * 2.35;
+                  trans *= exp(-a * 3.4);
+                  if (trans < 0.04) break;
+                }
+                t += ds;
+              }
+              c = c * trans + acc;
+              // high aurora ribbons (full quality only)
+              if (uDetail > 2.5) {
+                float a2 = fbm(vec2(d.x * 2.1 + uTime * 0.028, d.z * 1.35 - uTime * 0.014), 3.0);
+                float ribbon = smoothstep(0.54, 0.74, a2) * smoothstep(0.2, 0.48, d.y) * (1.0 - 0.6 * smoothstep(0.62, 0.98, d.y));
+                c += mix(vec3(0.05, 0.36, 0.38), vec3(0.16, 0.12, 0.44), a2) * ribbon * 0.17 * trans;
+              }
             }
-            // distant heat lightning flickers inside the cloud deck
-            c += vec3(0.42, 0.55, 0.95) * uFlash * (0.04 + cloud * 0.72);
           }
           gl_FragColor = vec4(c, 1.0);
         }`,
     });
     const sky = new THREE.Mesh(new THREE.SphereGeometry(130, 40, 24), skyMat);
+    sky.userData.noMerge = true;
     this.scene.add(sky);
     this._skyMat = skyMat;
 
@@ -215,10 +270,11 @@ export class Arena {
     this.scene.add(stars);
     this.stars = stars;
 
-    // full moon hung in a valley of the near ridge, just under the HUD line, ringed by layered cold halos
-    const moonPos = new THREE.Vector3(-7.6, 5.95, -46);
-    const moon = new THREE.Mesh(new THREE.CircleGeometry(4.9, 64), new THREE.MeshBasicMaterial({ map: this.tex.moon, color: hdrColor(1.04, 0.92, 0.76), fog: false, depthWrite: false }));
+    // full moon hung over the bay, ringed by layered cold halos
+    const moonPos = this._moonWorld;
+    const moon = new THREE.Mesh(new THREE.CircleGeometry(4.6, 64), new THREE.MeshBasicMaterial({ map: this.tex.moon, color: hdrColor(0.88, 0.80, 0.68), fog: false, depthWrite: false }));
     moon.position.copy(moonPos); moon.lookAt(0, 2.4, 12);
+    moon.userData.noMerge = true;
     this.scene.add(moon);
     const halo = (scale, color, opacity) => {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.glow, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
@@ -226,40 +282,23 @@ export class Arena {
       this._moonHalos.push({ sp, base: opacity, phase: this._moonHalos.length * 1.7 });
       return sp;
     };
-    halo(62, 0x16306a, 0.18); halo(40, 0x2b4f92, 0.26); halo(23, 0x8fa8d8, 0.24); halo(12, 0xffe0b4, 0.3);
+    halo(56, 0x16306a, 0.085); halo(34, 0x2b4f92, 0.11); halo(20, 0x8fa8d8, 0.12); halo(11.5, 0xffe0b4, 0.15);
     this.moon = moon;
-
-    // distant mountain ridges — flat night colours (no fog brightening), with a carved
-    // valley around the moon so the disc sits framed by peaks instead of hidden behind them
-    const ridge = (z, color, base, amp, seed, yBase, valley) => {
-      const r = rng(seed), pts = [], N2 = 120, W = 150;
-      for (let i = 0; i <= N2; i++) {
-        const x = -W / 2 + (i / N2) * W;
-        let h = base + amp * (0.5 + 0.5 * Math.sin(i * 0.23 + seed)) + amp * 0.38 * Math.sin(i * 0.71 + seed * 1.7) + (r() - 0.5) * amp * 0.24;
-        if (valley) { const q = (x - valley.x) / valley.w; h *= 1 - valley.depth * Math.exp(-q * q * q * q); }
-        pts.push([x, Math.max(0.5, h)]);
-      }
-      const pos = new Float32Array((N2 + 1) * 2 * 3), idx = [];
-      for (let i = 0; i <= N2; i++) {
-        pos[i * 6] = pts[i][0]; pos[i * 6 + 1] = yBase + pts[i][1]; pos[i * 6 + 2] = z;
-        pos[i * 6 + 3] = pts[i][0]; pos[i * 6 + 4] = yBase - 8; pos[i * 6 + 5] = z;
-        if (i < N2) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-      }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx);
-      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, fog: false, side: THREE.DoubleSide }));
-      this.scene.add(m); return m;
-    };
-    ridge(-70, 0x0b1730, 11, 12, 7, -1, { x: -7.6, w: 13, depth: 0.95 });
-    ridge(-52, 0x08101f, 7.2, 9.5, 19, -1.4, { x: -7.6, w: 12, depth: 0.93 });
-    ridge(-38, 0x04070f, 3.2, 6, 41, -1.8, { x: -7.6, w: 11, depth: 0.93 });
   }
 
   // ---------------------------------------------------------------- backdrop
   _buildBackdrop() {
-    // Silhouette pagodas: near-black bodies, cold slate roofs, only a few warm paper windows.
-    const darkWood = new THREE.MeshStandardMaterial({ color: 0x120b10, roughness: 0.78, metalness: 0.18, envMapIntensity: 0.35 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x070b15, roughness: 0.58, metalness: 0.42, envMapIntensity: 0.6 });
+    // Silhouette pagodas: near-black lacquered wood, cold slate roofs with a wet
+    // clearcoat sheen, carved masonry, only a few warm paper windows.
+    const stone = this.tex.stone;
+    const darkWood = new THREE.MeshPhysicalMaterial({
+      color: 0x120b10, roughness: 0.72, metalness: 0.16, envMapIntensity: 0.45,
+      clearcoat: 0.4, clearcoatRoughness: 0.42, normalMap: stone.normalMap, normalScale: new THREE.Vector2(0.55, 0.55),
+    });
+    const roofMat = new THREE.MeshPhysicalMaterial({
+      color: 0x070b15, roughness: 0.38, metalness: 0.5, envMapIntensity: 0.85,
+      clearcoat: 0.85, clearcoatRoughness: 0.16, normalMap: stone.normalMap, normalScale: new THREE.Vector2(0.5, 0.5),
+    });
     const windowMat = new THREE.MeshBasicMaterial({ map: this.tex.win, color: hdrColor(1.45, 0.98, 0.58) });
     const winMatDim = new THREE.MeshBasicMaterial({ map: this.tex.win, color: hdrColor(0.62, 0.4, 0.22) });
 
@@ -287,7 +326,7 @@ export class Arena {
         y += bodyH + 0.5; rad *= 0.82;
       }
       // spire
-      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.13, 2.4, 8), new THREE.MeshStandardMaterial({ color: 0x4c3a22, roughness: 0.35, metalness: 0.85 }));
+      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.13, 2.4, 8), new THREE.MeshPhysicalMaterial({ color: 0x6a5228, roughness: 0.26, metalness: 0.9, clearcoat: 0.5, clearcoatRoughness: 0.2, envMapIntensity: 1.2 }));
       spire.position.y = y + 1.1; g.add(spire);
       for (let i = 0; i < 3; i++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.28 - i * 0.06, 0.05, 6, 16), spire.material); ring.rotation.x = Math.PI / 2; ring.position.y = y + 0.5 + i * 0.42; g.add(ring); }
       const orb = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), new THREE.MeshBasicMaterial({ color: hdrColor(1.7, 0.95, 0.4) }));
@@ -296,14 +335,18 @@ export class Arena {
       return g;
     };
 
-    const p1 = makePagoda(5, 1.28, 1); p1.position.set(-14.5, -0.5, -22); p1.rotation.y = 0.35; this.scene.add(p1);
-    const p2 = makePagoda(4, 0.95, 2); p2.position.set(14.8, -0.5, -28); p2.rotation.y = -0.4; this.scene.add(p2);
-    const p3 = makePagoda(3, 0.62, 3); p3.position.set(-24, -0.5, -34); p3.rotation.y = 0.6; this.scene.add(p3);
+    // seated on their rocky islets (terrain islets peak at the pagoda centre)
+    const p1 = makePagoda(5, 1.15, 1); p1.position.set(-14.5, 0.72, -22); p1.rotation.y = 0.35; this.scene.add(p1);
+    const p2 = makePagoda(4, 0.92, 2); p2.position.set(14.8, 0.86, -28); p2.rotation.y = -0.4; this.scene.add(p2);
+    const p3 = makePagoda(3, 0.62, 3); p3.position.set(-24, 0.58, -34); p3.rotation.y = 0.6; this.scene.add(p3);
 
-    // torii gate — deep oxblood lacquer, mostly silhouette against the moonlit haze
+    // torii gate — deep oxblood lacquer under a wet clearcoat, mostly silhouette against the moonlit haze
     const torii = new THREE.Group();
-    const red = new THREE.MeshStandardMaterial({ color: 0x521219, roughness: 0.5, metalness: 0.16, envMapIntensity: 0.7 });
-    const black = new THREE.MeshStandardMaterial({ color: 0x0a0a10, roughness: 0.45, metalness: 0.3 });
+    const red = new THREE.MeshPhysicalMaterial({
+      color: 0x521219, roughness: 0.36, metalness: 0.1, envMapIntensity: 0.95,
+      clearcoat: 1.0, clearcoatRoughness: 0.09, normalMap: stone.normalMap, normalScale: new THREE.Vector2(0.35, 0.35),
+    });
+    const black = new THREE.MeshPhysicalMaterial({ color: 0x0a0a10, roughness: 0.32, metalness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.14, envMapIntensity: 0.9 });
     for (const sx of [-1, 1]) {
       const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.32, 5.4, 18), red);
       pillar.position.set(sx * 2.35, 2.7, 0); torii.add(pillar);
@@ -318,7 +361,7 @@ export class Arena {
     }
     const beam2 = new THREE.Mesh(new THREE.BoxGeometry(5.7, 0.24, 0.3), red); beam2.position.y = 4.35; torii.add(beam2);
     const tablet = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.85, 0.2), black); tablet.position.y = 4.85; torii.add(tablet);
-    torii.position.set(9.4, -0.4, -13.2); torii.rotation.y = -0.32; torii.scale.setScalar(1.15);
+    torii.position.set(9.4, terrainHeight(9.4, -13.2) - 0.42, -13.2); torii.rotation.y = -0.32; torii.scale.setScalar(1.15);
     this.scene.add(torii);
     // hanging lanterns on torii
     for (const sx of [-1, 1]) {
@@ -328,36 +371,49 @@ export class Arena {
       gl.position.copy(lan.position); gl.scale.set(1.9, 1.9, 1); torii.add(gl);
     }
 
-    // small shrine walls / stone rail silhouettes in mid distance
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0x080b13, roughness: 0.9, metalness: 0.06 });
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(34, 1.6, 0.6), wallMat); wall.position.set(0, -0.2, -19); this.scene.add(wall);
+    // small shrine walls / stone rail silhouettes in mid distance (wet carved stone PBR)
+    const wallMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0b0f18, roughness: 0.82, metalness: 0.06, envMapIntensity: 0.55,
+      normalMap: stone.normalMap, roughnessMap: stone.roughnessMap, clearcoat: 0.25, clearcoatRoughness: 0.45,
+    });
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(34, 1.9, 0.6), wallMat); wall.position.set(0, -0.35, -19); wall.castShadow = true; wall.receiveShadow = true; this.scene.add(wall);
     for (let i = -5; i <= 5; i++) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.65, 2.5, 0.65), wallMat); post.position.set(i * 3.3, 0.25, -19); this.scene.add(post);
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.6, 0.45, 4), roofMat); cap.position.set(i * 3.3, 1.7, -19); cap.rotation.y = Math.PI / 4; this.scene.add(cap);
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.65, 2.5, 0.65), wallMat); post.position.set(i * 3.3, 0.1, -19); post.castShadow = true; this.scene.add(post);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.6, 0.45, 4), roofMat); cap.position.set(i * 3.3, 1.55, -19); cap.rotation.y = Math.PI / 4; this.scene.add(cap);
     }
   }
 
   // ---------------------------------------------------------------- arena
   _buildArena() {
-    // outer dark ground
-    const groundMat = new THREE.MeshStandardMaterial({ color: 0x05070d, roughness: 0.94, metalness: 0.08, envMapIntensity: 0.35 });
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), groundMat);
-    ground.rotation.x = -Math.PI / 2; ground.position.y = -0.58; ground.receiveShadow = true; this.scene.add(ground);
+    // The outer ground is now the ridged-fractal terrain mesh (world.js), whose
+    // plateau sits at y ≈ -0.62 under and around the stone platform.
 
-    // wet midnight stone: darker base, glossier speculars so the rim lights streak across it
-    const stoneSide = new THREE.MeshStandardMaterial({ color: 0x11151f, roughness: 0.74, metalness: 0.22, bumpMap: this.floorTex.bumpMap, bumpScale: 0.03, envMapIntensity: 0.7 });
+    // wet midnight stone: PBR set with generated normal map + rain-slick clearcoat so
+    // the moon, braziers and rim lights streak across it (SSR adds reflections at L0)
+    const stone = this.tex.stone;
+    const stoneSide = new THREE.MeshPhysicalMaterial({
+      color: 0x11151f, roughness: 0.7, metalness: 0.2, envMapIntensity: 0.8,
+      map: null, normalMap: stone.normalMap, normalScale: new THREE.Vector2(1.1, 1.1), roughnessMap: stone.roughnessMap,
+      clearcoat: 0.55, clearcoatRoughness: 0.22,
+    });
     const step = new THREE.Mesh(new THREE.CylinderGeometry(8.55, 8.85, 0.3, 96, 1), stoneSide);
     step.position.y = -0.44; step.receiveShadow = true; step.castShadow = true; this.scene.add(step);
-    const stepTop = new THREE.Mesh(new THREE.RingGeometry(7.0, 8.55, 96, 1), new THREE.MeshStandardMaterial({ color: 0x0c1019, roughness: 0.62, metalness: 0.26, envMapIntensity: 0.9 }));
+    const stepTopMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0c1019, roughness: 0.5, metalness: 0.24, envMapIntensity: 1.0,
+      normalMap: stone.normalMap, normalScale: new THREE.Vector2(0.8, 0.8), clearcoat: 0.85, clearcoatRoughness: 0.14,
+    });
+    const stepTop = new THREE.Mesh(new THREE.RingGeometry(7.0, 8.55, 96, 1), stepTopMat);
     stepTop.rotation.x = -Math.PI / 2; stepTop.position.y = -0.285; stepTop.receiveShadow = true; this.scene.add(stepTop);
     const body = new THREE.Mesh(new THREE.CylinderGeometry(7.25, 7.62, 0.55, 96, 1, true), stoneSide);
     body.position.y = -0.275; body.receiveShadow = true; this.scene.add(body);
-    const trim = new THREE.Mesh(new THREE.TorusGeometry(7.22, 0.11, 10, 128), new THREE.MeshStandardMaterial({ color: 0x3e3220, roughness: 0.4, metalness: 0.78, envMapIntensity: 1.0 }));
+    const trim = new THREE.Mesh(new THREE.TorusGeometry(7.22, 0.11, 10, 128), new THREE.MeshPhysicalMaterial({ color: 0x4a3a22, roughness: 0.3, metalness: 0.85, envMapIntensity: 1.25, clearcoat: 0.5, clearcoatRoughness: 0.2 }));
     trim.rotation.x = Math.PI / 2; trim.position.y = 0.0; trim.castShadow = true; this.scene.add(trim);
 
-    const floorMat = new THREE.MeshStandardMaterial({
-      map: this.floorTex.map, roughnessMap: this.floorTex.roughnessMap, bumpMap: this.floorTex.bumpMap, bumpScale: 0.03,
-      color: 0x606a7e, roughness: 1.0, metalness: 0.34, envMapIntensity: 0.6,
+    const floorMat = new THREE.MeshPhysicalMaterial({
+      map: this.floorTex.map, roughnessMap: this.floorTex.roughnessMap, bumpMap: this.floorTex.bumpMap, bumpScale: 0.035,
+      normalMap: this.floorTex.normalMap, normalScale: new THREE.Vector2(0.95, 0.95),
+      color: 0x5c667a, roughness: 0.92, metalness: 0.22, envMapIntensity: 0.46,
+      clearcoat: 0.46, clearcoatRoughness: 0.28, clearcoatNormalMap: this.floorTex.normalMap, clearcoatNormalScale: new THREE.Vector2(0.35, 0.35),
     });
     const floor = new THREE.Mesh(new THREE.CircleGeometry(7.22, 128), floorMat);
     floor.rotation.x = -Math.PI / 2; floor.position.y = 0.005; floor.receiveShadow = true; this.scene.add(floor);
@@ -369,18 +425,23 @@ export class Arena {
     rune.rotation.x = -Math.PI / 2; rune.position.y = 0.014; rune.renderOrder = 1; this.scene.add(rune);
     this.rune = rune; this.runeMat = runeMat;
 
-    // carved corner posts around the rim
-    const postMat = new THREE.MeshStandardMaterial({ color: 0x232836, roughness: 0.7, metalness: 0.2, bumpMap: this.floorTex.bumpMap, bumpScale: 0.02 });
+    // carved corner posts around the rim (wet carved stone + polished brass orbs)
+    const postMat = new THREE.MeshPhysicalMaterial({
+      color: 0x232836, roughness: 0.62, metalness: 0.18, envMapIntensity: 0.8,
+      normalMap: stone.normalMap, normalScale: new THREE.Vector2(0.9, 0.9), roughnessMap: stone.roughnessMap,
+      clearcoat: 0.4, clearcoatRoughness: 0.3,
+    });
+    const orbMat = new THREE.MeshPhysicalMaterial({ color: 0x8a6f3e, roughness: 0.22, metalness: 0.9, envMapIntensity: 1.3, clearcoat: 0.6, clearcoatRoughness: 0.15 });
     for (const [x, z] of [[-6.6, 2.3], [6.6, 2.3], [-5.35, -3.85], [5.35, -3.85], [-2.9, 5.92], [2.9, 5.92]]) {
       const post = new THREE.Group();
       const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.78, 8), postMat); shaft.position.y = 0.39; shaft.castShadow = true; post.add(shaft);
       const cap = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.14, 0.55), postMat); cap.position.y = 0.84; cap.castShadow = true; post.add(cap);
-      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), new THREE.MeshStandardMaterial({ color: 0x6a5632, roughness: 0.35, metalness: 0.8 })); orb.position.y = 0.99; post.add(orb);
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), orbMat); orb.position.y = 0.99; post.add(orb);
       post.position.set(x, 0, z); post.rotation.y = Math.atan2(x, z); this.scene.add(post);
     }
 
-    // braziers
-    const iron = new THREE.MeshStandardMaterial({ color: 0x0e0f14, roughness: 0.42, metalness: 0.86, envMapIntensity: 0.9 });
+    // braziers: blackened forged iron with a wet sheen, glowing coals
+    const iron = new THREE.MeshPhysicalMaterial({ color: 0x0e0f14, roughness: 0.36, metalness: 0.88, envMapIntensity: 1.0, clearcoat: 0.35, clearcoatRoughness: 0.3, normalMap: stone.normalMap, normalScale: new THREE.Vector2(0.4, 0.4) });
     const coalMat = new THREE.MeshStandardMaterial({ color: 0x160a06, roughness: 0.9, emissive: 0xff4214, emissiveIntensity: 2.2 });
     const brazierPos = [
       [-6.15, 0.0, 2.55], [6.15, 0.0, 2.55], [-5.45, 0.0, -3.35], [5.45, 0.0, -3.35],
@@ -424,24 +485,30 @@ export class Arena {
       }
     });
 
-    // stone lanterns in the background
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x181c26, roughness: 0.88, metalness: 0.06 });
+    // mossy carved stone lanterns in the background, seated on the terrain
+    const stoneMat = new THREE.MeshPhysicalMaterial({
+      color: 0x181c26, roughness: 0.8, metalness: 0.06, envMapIntensity: 0.55,
+      normalMap: stone.normalMap, roughnessMap: stone.roughnessMap, clearcoat: 0.28, clearcoatRoughness: 0.4,
+    });
     const warm = new THREE.MeshBasicMaterial({ color: hdrColor(1.8, 0.92, 0.4) });
-    const lanternPos = [[-8.9, -0.4, -5.6], [8.9, -0.4, -5.6], [-11.5, -0.4, -13], [12.2, -0.4, -13.5]];
-    lanternPos.forEach(([lx, ly, lz]) => {
+    const lanternPos = [[-8.9, -5.6], [8.9, -5.6], [-11.5, -13], [12.2, -13.5]];
+    lanternPos.forEach(([lx, lz]) => {
       const g = new THREE.Group();
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.55, 0.3, 6), stoneMat); base.position.y = 0.15; g.add(base);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.55, 0.3, 6), stoneMat); base.position.y = 0.15; base.castShadow = true; g.add(base);
       const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.7, 8), stoneMat); pillar.position.y = 1.1; g.add(pillar);
       const box = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.5, 0.56), warm); box.position.y = 2.2; g.add(box);
       const frame = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.1, 0.72), stoneMat); frame.position.y = 1.9; g.add(frame);
       const roof = new THREE.Mesh(new THREE.ConeGeometry(0.68, 0.42, 4), stoneMat); roof.position.y = 2.68; roof.rotation.y = Math.PI / 4; g.add(roof);
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.glow, color: 0xff8a40, transparent: true, opacity: 0.36, blending: THREE.AdditiveBlending, depthWrite: false })); glow.position.y = 2.2; glow.scale.set(2.2, 2.2, 1); g.add(glow);
-      g.position.set(lx, ly, lz); this.scene.add(g);
+      g.position.set(lx, terrainHeight(lx, lz) - 0.03, lz); this.scene.add(g);
     });
   }
 
   _buildTrees() {
-    const bark = new THREE.MeshStandardMaterial({ color: 0x100b0b, roughness: 0.9, metalness: 0.02 });
+    const bark = new THREE.MeshPhysicalMaterial({
+      color: 0x100b0b, roughness: 0.86, metalness: 0.02, envMapIntensity: 0.3,
+      normalMap: this.tex.stone.normalMap, normalScale: new THREE.Vector2(1.2, 1.2), clearcoat: 0.18, clearcoatRoughness: 0.5,
+    });
     const makeTree = (x, z, scale, seed, colors) => {
       const g = new THREE.Group(), r = rng(seed);
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.42, 4.2, 10), bark); trunk.position.y = 2.1; trunk.rotation.z = 0.12; g.add(trunk);
@@ -465,7 +532,7 @@ export class Arena {
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
       const leaves = new THREE.Points(geo, new THREE.PointsMaterial({ map: this.tex.petal, size: 0.44, vertexColors: true, transparent: true, opacity: 0.9, alphaTest: 0.08, depthWrite: false, sizeAttenuation: true }));
       g.add(leaves);
-      g.position.set(x, -0.55, z); g.scale.setScalar(scale); this.scene.add(g);
+      g.position.set(x, terrainHeight(x, z) - 0.12, z); g.scale.setScalar(scale); this.scene.add(g);
     };
     // night maple: deep blood-red foliage that only catches the rim lights
     makeTree(-10.4, -9.5, 1.28, 11, [[0.36, 0.05, 0.1], [0.56, 0.1, 0.16], [0.26, 0.035, 0.09], [0.74, 0.26, 0.3]]);
@@ -489,9 +556,14 @@ export class Arena {
       const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, s.w + 0.36, 8), poleMat); arm.rotation.z = Math.PI / 2; arm.position.set(s.w * 0.34, H - 0.42, 0); g.add(arm);
       const geo = new THREE.PlaneGeometry(s.w, s.h, 6, 18);
       const map = makeBannerTexture(s.glyph, s.base, s.edge, s.ink);
-      const mat = new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.22, roughness: 0.86, metalness: 0, side: THREE.DoubleSide });
+      // heavy silk: physical sheen on grazing angles, woven bump, faint backlit emissive
+      const mat = new THREE.MeshPhysicalMaterial({
+        map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.22, roughness: 0.82, metalness: 0,
+        sheen: 0.85, sheenRoughness: 0.55, sheenColor: new THREE.Color(0.72, 0.56, 0.5),
+        bumpMap: this.tex.clothBump, bumpScale: 0.035, side: THREE.DoubleSide,
+      });
       const cloth = new THREE.Mesh(geo, mat); cloth.position.set(s.w * 0.34 + (s.w + 0.2) * 0.16, H - 0.52 - s.h / 2, 0.02); cloth.castShadow = false; g.add(cloth);
-      g.position.set(s.x, -0.5, s.z); g.rotation.y = s.rot; this.scene.add(g);
+      g.position.set(s.x, terrainHeight(s.x, s.z) - 0.06, s.z); g.rotation.y = s.rot; this.scene.add(g);
       const pos = geo.attributes.position, rest = pos.array.slice();
       this._bannerMeshes.push({ geo, rest, phase: i * 1.7, h: s.h, mesh: cloth });
     });
@@ -510,7 +582,8 @@ export class Arena {
     moonLight.shadow.camera.left = -8.5; moonLight.shadow.camera.right = 8.5;
     moonLight.shadow.camera.top = 8.5; moonLight.shadow.camera.bottom = -5.5;
     moonLight.shadow.camera.near = 1; moonLight.shadow.camera.far = 32;
-    moonLight.shadow.bias = -0.0005; moonLight.shadow.normalBias = 0.035; moonLight.shadow.radius = 2.6;
+    // variance shadow map: penumbra from a separable blur (radius + blurSamples)
+    moonLight.shadow.bias = -0.0006; moonLight.shadow.normalBias = 0.012; moonLight.shadow.radius = 4.5; moonLight.shadow.blurSamples = 12;
     this.scene.add(moonLight, moonLight.target);
     this.moonLight = moonLight;
 
@@ -602,25 +675,23 @@ export class Arena {
       }
     };
     const clump = (cx, dir, r) => {
-      const n = 9;
+      const n = 7;
       for (let i = 0; i < n; i++) {
         const k = i / (n - 1);
-        const bx = cx + (r() - 0.5) * 0.5 + k * 0.06 * dir;
-        const by = -0.86 - r() * 0.08;
-        const h = 0.28 + r() * 0.42 + k * 0.08;
-        const tx = bx + dir * (0.06 + r() * 0.34 + k * 0.12);
+        const bx = cx + (r() - 0.5) * 0.42 + k * 0.05 * dir;
+        const by = -0.92 - r() * 0.06;
+        const h = 0.16 + r() * 0.24 + k * 0.05;
+        const tx = bx + dir * (0.04 + r() * 0.2 + k * 0.07);
         const ty = by + h;
-        blade(bx, by, tx, ty, 0.014 + r() * 0.022, dir * (0.02 + r() * 0.09));
+        blade(bx, by, tx, ty, 0.012 + r() * 0.016, dir * (0.02 + r() * 0.06));
       }
-      // two thin stalks with drooping leaf sprays
-      for (let s = 0; s < 2; s++) {
-        const sx = cx + dir * (0.08 + s * 0.12) + (r() - 0.5) * 0.08;
-        blade(sx, -0.9, sx + dir * (0.1 + r() * 0.18), -0.3 - s * 0.1, 0.011, dir * (0.05 + r() * 0.08));
-        const tipX = sx + dir * (0.1 + r() * 0.18), tipY = -0.3 - s * 0.1;
-        for (let l = 0; l < 4; l++) {
-          const ly = tipY - 0.05 - l * 0.055 + (r() - 0.5) * 0.03;
-          blade(sx + dir * 0.04, ly, sx + dir * (0.3 + r() * 0.2), ly - 0.07 - r() * 0.08, 0.013 + r() * 0.01, -dir * (0.03 + r() * 0.05));
-        }
+      // subtle low stalk with drooping leaf sprays hugging the corner
+      const sx = cx + dir * 0.08 + (r() - 0.5) * 0.05;
+      blade(sx, -0.95, sx + dir * (0.08 + r() * 0.12), -0.52, 0.009, dir * (0.04 + r() * 0.05));
+      const tipX = sx + dir * (0.08 + r() * 0.12), tipY = -0.52;
+      for (let l = 0; l < 3; l++) {
+        const ly = tipY - 0.04 - l * 0.05 + (r() - 0.5) * 0.02;
+        blade(sx + dir * 0.03, ly, sx + dir * (0.22 + r() * 0.12), ly - 0.06 - r() * 0.05, 0.01 + r() * 0.008, -dir * (0.02 + r() * 0.04));
       }
     };
     const r = rng(4242);
@@ -642,15 +713,28 @@ export class Arena {
   }
 
   _buildPost() {
-    this.composer = new EffectComposer(this.renderer);
-    this.renderPass = new RenderPass(this.scene, this.camera);
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(1280, 720), 0.48, 0.48, 0.86);
+    const w = Math.max(2, window.innerWidth), h = Math.max(2, window.innerHeight);
+    // HDR scene target with an attached depth texture: every depth-aware pass
+    // (SSR, volumetric fog / god rays, ray-marched vapor) reprojects it to world space.
+    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    rt.depthTexture = new THREE.DepthTexture(w, h);
+    rt.depthTexture.type = THREE.UnsignedIntType;
+    rt.depthTexture.minFilter = THREE.NearestFilter; rt.depthTexture.magFilter = THREE.NearestFilter;
+    this.sceneRT = rt;
+    // two depth-less HDR ping-pong buffers: the depth target is never sampled while
+    // it is bound for writing, so no feedback loop can form
+    const mkMid = () => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+    this.pA = mkMid(); this.pB = mkMid();
+    this.ssrPass = makeSSRPass();
+    this.ssrPass.depthTex = rt.depthTexture;
+    this.atmoPass = makeAtmospherePass();
+    this.atmoPass.depthTex = rt.depthTexture;
+    this.vaporPass = makeVaporPass();
+    this.vaporPass.depthTex = rt.depthTexture;
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.48, 0.48, 0.86);
     this.outputPass = new OutputPass();
-    this.gradePass = new ShaderPass(GradeShader);
-    this.composer.addPass(this.renderPass);
-    this.composer.addPass(this.bloom);
-    this.composer.addPass(this.outputPass);
-    this.composer.addPass(this.gradePass);
+    this.anamorphicPass = makeAnamorphicPass();
+    this.gradePass = makeGradePass(this.tex.lut);
   }
 
   // ---------------------------------------------------------------- static batching
@@ -665,7 +749,8 @@ export class Arena {
       const buckets = new Map();
       const consumed = [];
       this.scene.traverse((o) => {
-        if (!o.isMesh || skip.has(o) || o.userData.noMerge) return;
+        if (!o.isMesh || o.isInstancedMesh || skip.has(o) || o.userData.noMerge) return;
+        if (o.isSkinnedMesh) return;
         const m = o.material;
         if (!m || Array.isArray(m) || m.transparent || (m.opacity !== undefined && m.opacity < 1)) return;
         if (m.isShaderMaterial) return;
@@ -727,10 +812,24 @@ export class Arena {
     }
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(w, h, false);
-    this.composer.setPixelRatio(this.pixelRatio);
-    this.composer.setSize(w, h);
-    this.bloom.setSize(w * this.pixelRatio, h * this.pixelRatio);
-    this.gradePass.uniforms.uTime.value = this._t;
+    const rw = Math.max(2, Math.round(w * this.pixelRatio)), rh = Math.max(2, Math.round(h * this.pixelRatio));
+    this._rw = rw; this._rh = rh;
+    if (this.sceneRT) this.sceneRT.setSize(rw, rh);
+    if (this.pA) this.pA.setSize(rw, rh);
+    if (this.pB) this.pB.setSize(rw, rh);
+    if (this.bloom) this.bloom.setSize(rw, rh);
+    const near = this.camera.near, far = this.camera.far;
+    for (const p of [this.ssrPass, this.atmoPass, this.vaporPass]) {
+      if (!p) continue;
+      p.uniforms.uResolution.value.set(rw, rh);
+      p.uniforms.uNear.value = near; p.uniforms.uFar.value = far;
+    }
+    if (this.atmoPass) this.atmoPass.uniforms.uAspect.value = w / h;
+    if (this.anamorphicPass) this.anamorphicPass.uniforms.uStep.value = 0.0085 * (rh / 720);
+    if (this.gradePass) this.gradePass.uniforms.uTime.value = this._t;
+    const W = this.world;
+    if (W && W.ocean) W.ocean.resize(w, h, this.pixelRatio);
+    if (W && W.particles) W.particles.setScale(rh / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5))));
   }
 
   /** 0 = full quality, 1 = reduced, 2 = minimal (auto for slow devices) */
@@ -741,15 +840,54 @@ export class Arena {
     const set = (o, v) => { if (o && o.visible !== v) o.visible = v; };
     const points = (this._lights || []).map((l) => l.light);
     const dpr = window.devicePixelRatio || 1;
-    if (this._skyMat) this._skyMat.uniforms.uDetail.value = level === 2 ? 2 : 4;
+    const W = this.world || {};
+    const post = level < 2;
+
+    // ---- world features (all 16 graphics systems scale with the quality level)
+    if (this._skyMat) {
+      this._skyMat.uniforms.uDetail.value = level === 2 ? 2 : 4;
+      this._skyMat.uniforms.uCloudSteps.value = level === 0 ? 12 : level === 1 ? 8 : 3; // volumetric cloud march slices
+    }
+    if (W.terrain) W.terrain.setLevel(level);
+    if (W.city) W.city.setLevel(level);
+    if (W.ocean) W.ocean.setLevel(level);
+    if (W.foliage) W.foliage.setFraction(level === 0 ? 1.0 : level === 1 ? 0.7 : 0.4);
+    if (W.particles) W.particles.setLevel(level);
+    this._applyPerfMaterials(level);
+
+    // ---- post-processing chain toggles
+    this._direct = !post;
+    if (this.sceneRT) {
+      this.ssrPass.enabled = level === 0;                          // screen-space reflections: full quality only
+      this.atmoPass.enabled = post;                                // volumetric fog + god rays
+      this.vaporPass.enabled = post;                               // ray-marched vapor
+      this.anamorphicPass.enabled = post;                          // anamorphic lens streaks
+      this.gradePass.enabled = post;                               // LUT color grade (after OutputPass)
+    }
+    if (this.atmoPass) {
+      this.atmoPass.uniforms.uGodStrength.value = level === 0 ? 0.62 : 0.42;
+      this.atmoPass.uniforms.uGodSteps.value = 20;
+      this.atmoPass.uniforms.uFogStrength.value = level === 0 ? 0.92 : 0.78;
+    }
+    if (this.vaporPass) this.vaporPass.uniforms.uSteps.value = level === 0 ? 14 : 8;
+    if (this.anamorphicPass) {
+      this.anamorphicPass.uniforms.uTaps.value = level === 0 ? 16 : 8;
+      this.anamorphicPass.uniforms.uStrength.value = level === 0 ? 0.62 : 0.42;
+    }
+    if (this.gradePass) {
+      this.gradePass.uniforms.uCA.value = level === 0 ? 0.0022 : 0.0012;
+      this.gradePass.uniforms.uGrain.value = level === 0 ? 0.03 : 0.024;
+    }
+    // base exponential haze: thin under the volumetric pass, denser on the direct path
+    if (this.scene.fog) this.scene.fog.density = level === 2 ? 0.0092 : 0.0072;
+    if (W.ocean) W.ocean.uniforms.uFogDensity.value = level === 2 ? 0.0092 : 0.0072;
+
     if (level === 0) {
-      this._direct = false;
       this.pixelRatio = Math.min(dpr, 1.5);
-      this.bloom.enabled = true; this.bloom.strength = 0.48; this.bloom.radius = 0.48; this.bloom.threshold = 0.86;
-      this.gradePass.uniforms.uGrain.value = 0.03;
-      this.renderer.toneMappingExposure = 1.1;
+      this.bloom.enabled = true; this.bloom.strength = 0.28; this.bloom.radius = 0.40; this.bloom.threshold = 0.96;
+      this.renderer.toneMappingExposure = 1.06;
       this.renderer.shadowMap.enabled = true;
-      if (this.moonLight) { this.moonLight.castShadow = true; this._setShadowSize(2048); this.moonLight.shadow.radius = 2.6; }
+      if (this.moonLight) { this.moonLight.castShadow = true; this._setShadowSize(2048); this.moonLight.shadow.radius = 4.5; this.moonLight.shadow.blurSamples = 12; }
       set(this.hemi, true); set(this.moonLight, true); set(this.fill, true); set(this.warmKey, true); set(this.rimR, true); set(this.rimB, true);
       set(this.rimRD, false); set(this.rimBD, false);
       points.forEach((p) => set(p, true));
@@ -757,13 +895,11 @@ export class Arena {
       if (this.warmKey) this.warmKey.intensity = 140; if (this.rimR) this.rimR.intensity = 190; if (this.rimB) this.rimB.intensity = 210;
       this._setParticles(1);
     } else if (level === 1) {
-      this._direct = false;
       this.pixelRatio = Math.min(dpr, 1.0);
-      this.bloom.enabled = true; this.bloom.strength = 0.45; this.bloom.radius = 0.46; this.bloom.threshold = 0.86;
-      this.gradePass.uniforms.uGrain.value = 0.026;
-      this.renderer.toneMappingExposure = 1.1;
+      this.bloom.enabled = true; this.bloom.strength = 0.24; this.bloom.radius = 0.36; this.bloom.threshold = 0.96;
+      this.renderer.toneMappingExposure = 1.06;
       this.renderer.shadowMap.enabled = true;
-      if (this.moonLight) { this.moonLight.castShadow = true; this._setShadowSize(1024); this.moonLight.shadow.radius = 2.2; }
+      if (this.moonLight) { this.moonLight.castShadow = true; this._setShadowSize(1024); this.moonLight.shadow.radius = 3.4; this.moonLight.shadow.blurSamples = 8; }
       set(this.hemi, true); set(this.moonLight, true); set(this.fill, true); set(this.warmKey, true); set(this.rimR, true); set(this.rimB, true);
       set(this.rimRD, false); set(this.rimBD, false);
       points.forEach((p) => set(p, false));
@@ -771,22 +907,23 @@ export class Arena {
       if (this.warmKey) this.warmKey.intensity = 130; if (this.rimR) this.rimR.intensity = 180; if (this.rimB) this.rimB.intensity = 200;
       this._setParticles(0.72);
     } else {
-      // weak-GPU path: direct render, no bloom/shadows/point lights — but the coloured
+      // weak-GPU path: direct render, no post chain/shadows/point lights - but the coloured
       // rim spots and Fresnel rims stay on so the night silhouette look survives.
-      this._direct = true;
       this.pixelRatio = 0.46;
       this.bloom.enabled = false;
-      this.gradePass.uniforms.uGrain.value = 0.026;
       this.renderer.toneMappingExposure = 1.12;
       this.renderer.shadowMap.enabled = false;
-      if (this.moonLight) { this.moonLight.castShadow = false; this._setShadowSize(1024); this.moonLight.shadow.radius = 2.2; }
+      if (this.moonLight) { this.moonLight.castShadow = false; this._setShadowSize(1024); this.moonLight.shadow.radius = 3.2; }
       set(this.hemi, true); set(this.moonLight, true); set(this.fill, true); set(this.warmKey, false); set(this.rimR, false); set(this.rimB, false);
       set(this.rimRD, true); set(this.rimBD, true);
       points.forEach((p) => set(p, false));
-      if (this.hemi) this.hemi.intensity = 0.56; if (this.moonLight) this.moonLight.intensity = 2.3; if (this.fill) this.fill.intensity = 0.3;
+      // no IBL env map on this path, so the hemisphere / fill lights carry the ambient lift
+      if (this.hemi) this.hemi.intensity = 0.9; if (this.moonLight) this.moonLight.intensity = 2.45; if (this.fill) this.fill.intensity = 0.42;
       if (this.rimRD) this.rimRD.intensity = 1.2; if (this.rimBD) this.rimBD.intensity = 1.45;
       this._setParticles(0.52);
     }
+    // cheap mist sprites replace the volumetric passes on the weak-GPU path
+    if (this._mist) for (const m of this._mist) m.sp.visible = level === 2;
     this.resize();
   }
 
@@ -824,11 +961,25 @@ export class Arena {
       // double-strobe flicker that swells and fades inside the cloud deck
       const k = Math.max(0, Math.sin(p * Math.PI) * (0.6 + 0.4 * Math.sin(p * 43 + 1.3) * Math.sin(p * 17)));
       if (this._skyMat) this._skyMat.uniforms.uFlash.value = k;
+      this._flashK = k;
       for (const h of this._moonHalos) h.sp.material.opacity = h.base + k * 0.14;
     } else {
       if (this._skyMat) this._skyMat.uniforms.uFlash.value = 0;
+      this._flashK = 0;
       if (t >= this._nextFlash) { this._flashT = this._flashDur; this._nextFlash = t + 9 + Math.random() * 11; }
       for (const h of this._moonHalos) h.sp.material.opacity = h.base * (0.94 + 0.07 * Math.sin(t * 0.6 + h.phase));
+    }
+    // lightning drives the whole scene: atmosphere in-scatter, vapor glow, ocean, grade flash
+    const fk = this._flashK || 0;
+    if (this.atmoPass) this.atmoPass.uniforms.uFlash.value = fk;
+    if (this.vaporPass) this.vaporPass.uniforms.uFlash.value = fk;
+    if (this.gradePass) this.gradePass.uniforms.uFlash.value = fk;
+    const W = this.world;
+    if (W) {
+      if (W.ocean) W.ocean.update(t, fk);
+      if (W.foliage) W.foliage.update(t);
+      if (W.city) W.city.update(t);
+      if (W.particles) W.particles.update(dt, t);
     }
 
     // inlaid rune ring: slow turn + breathing glow
@@ -899,8 +1050,64 @@ export class Arena {
     }
   }
 
+  // Planar reflection pre-pass: the ocean mirrors sky, moon, city and arena from a
+  // camera flipped about the water plane (full quality only; sampled by the ocean shader).
+  _planarPrepass() {
+    const ocean = this.world && this.world.ocean;
+    if (!ocean || !ocean.planarOn) return;
+    const r = this.renderer;
+    ocean.syncCamera(this.camera);
+    const hidden = [];
+    const hide = (o) => { if (o && o.visible) { o.visible = false; hidden.push(o); } };
+    hide(this._fg);
+    hide(ocean.meshHi); hide(ocean.meshLo);
+    if (this.world.particles) for (const f of this.world.particles.fields) hide(f.points);
+    if (this.world.foliage) { hide(this.world.foliage.leafMesh); hide(this.world.foliage.grassMesh); }
+    const prevShadowAuto = r.shadowMap.autoUpdate;
+    r.shadowMap.autoUpdate = false; // reuse the main pass shadow map
+    r.setRenderTarget(ocean.reflectRT);
+    r.render(this.scene, ocean.reflCam);
+    r.setRenderTarget(null);
+    r.shadowMap.autoUpdate = prevShadowAuto;
+    for (const o of hidden) o.visible = true;
+  }
+
   render() {
-    if (this._direct) this.renderer.render(this.scene, this.camera);
-    else this.composer.render();
+    const r = this.renderer;
+    if (this._direct) { r.setRenderTarget(null); r.render(this.scene, this.camera); return; }
+    // per-frame camera matrices for the depth-aware passes
+    const cam = this.camera;
+    cam.updateMatrixWorld();
+    this._viewProj.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    this._invVP.copy(this._viewProj).invert();
+    const S = this.ssrPass.uniforms, A = this.atmoPass.uniforms, V = this.vaporPass.uniforms;
+    for (const u of [S, A, V]) {
+      u.uCamPos.value.copy(cam.position);
+      u.uInvViewProj.value.copy(this._invVP);
+      if (u.uView) u.uView.value.copy(cam.matrixWorldInverse);
+    }
+    S.uViewProj.value.copy(this._viewProj); S.uProj.value.copy(cam.projectionMatrix);
+    V.uProj.value.copy(cam.projectionMatrix);
+    S.uTime.value = this._t;
+    A.uTime.value = this._t; V.uTime.value = this._t;
+    // moon position on screen drives the god-ray convergence point
+    this._moonNdc.copy(this._moonWorld).project(cam);
+    A.uMoonScreen.value.set(this._moonNdc.x * 0.5 + 0.5, this._moonNdc.y * 0.5 + 0.5);
+    this._planarPrepass();
+
+    // 1. scene into the HDR target (color + depth)
+    r.setRenderTarget(this.sceneRT);
+    r.render(this.scene, cam);
+    let src = this.sceneRT;
+    // 2. HDR chain: SSR -> fog + god rays -> ray-marched vapor -> bloom (in place on src)
+    if (this.ssrPass.enabled) { this.ssrPass.render(r, this.pA, this.sceneRT, 0); src = this.pA; }
+    if (this.atmoPass.enabled) { this.atmoPass.render(r, this.pB, src, 0); src = this.pB; }
+    if (this.vaporPass.enabled) { this.vaporPass.render(r, this.pA, src, 0); src = this.pA; }
+    if (this.bloom.enabled) this.bloom.render(r, null, src, 0);
+    // 3. tone map + sRGB encode, then display-space lens effects: anamorphic, LUT grade
+    this.outputPass.render(r, this.pB, src, 0); src = this.pB;
+    if (this.anamorphicPass.enabled) { this.anamorphicPass.render(r, this.pA, src, 0); src = this.pA; }
+    if (this.gradePass.enabled) { this.gradePass.renderToScreen = true; this.gradePass.render(r, null, src, 0); }
+    r.setRenderTarget(null);
   }
 }
