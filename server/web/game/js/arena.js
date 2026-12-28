@@ -161,7 +161,7 @@ export class Arena {
         uniform float uTime; uniform float uFlash; uniform float uDetail; uniform int uCloudSteps;
         float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         float noise(vec2 p){
-          vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          vec2 i = floor(p); vec2 f = p - i; f = f * f * (3.0 - 2.0 * f);
           return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
         }
         // uDetail = octave budget: 4 on full quality, 2 on the weak-GPU path
@@ -177,8 +177,8 @@ export class Arena {
           q += vec2(uTime * 0.0060, -uTime * 0.0036) * (0.55 + hN * 0.8);
           float n1 = fbm(q + vec2(3.1, 1.7), oct);
           float n2 = fbm(q * 2.15 + n1 * 1.45 - vec2(7.4, 2.2), oct);
-          float base = smoothstep(0.40, 0.76, n2) * (1.0 - 0.5 * hN);
-          float tower = smoothstep(0.48, 0.68, n1 + n2 * 0.35 - hN * 0.42) * 0.55;
+          float base = smoothstep(0.38, 0.76, n2) * (1.0 - 0.5 * hN);
+          float tower = smoothstep(0.46, 0.68, n1 + n2 * 0.35 - hN * 0.42) * 0.55;
           return clamp(base + tower * (0.6 + 0.4 * n2), 0.0, 1.0);
         }
         void main(){
@@ -203,18 +203,18 @@ export class Arena {
             vec2 lstep = normalize(glowDir.xz - d.xz * 0.5 + vec2(0.0001)) * 0.16;
             float edgeFade = smoothstep(0.0, 0.10, d.y) * (1.0 - 0.45 * smoothstep(0.42, 0.8, d.y));
             if (N <= 4) {
-              // weak-GPU cloud deck: one projected layer with a fake light sample toward
-              // the moon instead of a slab march (smooth, cheap, no stepped blobs)
-              float dens = cloudSlice(uv0, 0.42, oct);
-              float densL = cloudSlice(uv0 + lstep, 0.72, oct);
-              float cov = smoothstep(0.16, 0.74, dens) * edgeFade;
-              float shadow = exp(-densL * 1.9);
-              vec3 body = mix(vec3(0.018, 0.032, 0.075), vec3(0.085, 0.13, 0.26), clamp(dens, 0.0, 1.0));
+              // Fast analytic layered night clouds for weak GPUs (zero hash/grid artifacts)
+              vec2 cuv = d.xz / (d.y + 0.28) + vec2(uTime * 0.010, -uTime * 0.005);
+              float w1 = sin(cuv.x * 1.45 + 0.7 * sin(cuv.y * 1.15)) * cos(cuv.y * 1.25 - 0.5 * cos(cuv.x * 0.95));
+              float w2 = sin(cuv.x * 2.9 - cuv.y * 2.1 + w1 * 1.3 + uTime * 0.012);
+              float w3 = cos(cuv.x * 1.9 + cuv.y * 3.1 - w1 * 0.9);
+              float dens = smoothstep(0.06, 0.74, 0.5 + 0.34 * w1 + 0.18 * w2 + 0.12 * w3);
+              float cov = dens * edgeFade * (0.55 + 0.45 * smoothstep(0.05, 0.35, d.y));
+              vec3 body = mix(vec3(0.018, 0.032, 0.075), vec3(0.085, 0.13, 0.26), dens);
               vec3 lit = body
-                       + vec3(0.30, 0.37, 0.58) * (0.25 + 0.75 * shadow) * (0.40 + 0.85 * towardMoon)
-                       + vec3(0.22, 0.05, 0.075) * pow(1.0 - shadow, 2.0) * 0.22
-                       + vec3(0.38, 0.50, 0.92) * uFlash * (0.6 + 0.9 * densL);
-              c = mix(c, lit, cov * (0.5 + 0.35 * dens) * (0.55 + 0.45 * smoothstep(0.05, 0.35, d.y)));
+                       + vec3(0.28, 0.36, 0.58) * (0.35 + 0.65 * towardMoon) * (0.4 + 0.6 * dens)
+                       + vec3(0.38, 0.50, 0.92) * uFlash * (0.5 + 0.5 * dens);
+              c = mix(c, lit, cov * 0.62);
             } else {
               vec3 acc = vec3(0.0); float trans = 1.0;
               for (int i = 0; i < 12; i++) {
@@ -231,7 +231,7 @@ export class Arena {
                            + vec3(0.32, 0.39, 0.60) * (0.22 + 0.78 * shadow) * (0.38 + 0.92 * towardMoon) * (0.4 + 0.75 * hN)
                            + vec3(0.24, 0.055, 0.08) * pow(densL, 2.0) * 0.26
                            + vec3(0.40, 0.52, 0.95) * uFlash * (0.55 + 1.0 * densL) * 1.25;
-                  float a = dens * ds * 0.44 * edgeFade;
+                  float a = dens * min(ds, 1.15) * 0.44 * edgeFade;
                   acc += trans * lit * a * 2.35;
                   trans *= exp(-a * 3.4);
                   if (trans < 0.04) break;
