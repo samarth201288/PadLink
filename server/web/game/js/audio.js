@@ -1,5 +1,5 @@
 // =====================================================================
-// Shadow Clash — procedural audio (Web Audio, no samples needed)
+// Taddow Clash — procedural audio (Web Audio, no samples needed)
 // =====================================================================
 export class AudioEngine {
   constructor() {

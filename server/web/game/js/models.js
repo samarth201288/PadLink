@@ -1,5 +1,5 @@
 // =====================================================================
-// Shadow Clash — fighter models (procedural humanoid rigs)
+// Taddow Clash — fighter models (procedural humanoid rigs)
 //   KAZE    — crimson shinobi (hood, katana, tabards, waist sashes)
 //   ONI     — azure oni samurai (horned kabuto, fanged menpo, sode, kanabo)
 //   RONIN-9 — combat android (reactor core, thrusters, pistons, plasma eyes)
@@ -108,7 +108,7 @@ function addRim(mat, color, strength, power = 2.3) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         { float rimNDV = clamp( dot( normalize( normal ), normalize( vViewPosition ) ), 0.0, 1.0 );
           float rimF = pow( 1.0 - rimNDV, uRimPower );
-          totalEmissiveRadiance += uRimColor * ( rimF * 0.75 + rimF * rimF * 0.95 ) * uRimStrength; }`);
+          totalEmissiveRadiance += uRimColor * ( rimF * 0.38 + rimF * rimF * 0.5 ) * uRimStrength; }`);
   };
   mat.customProgramCacheKey = () => 'sc-rim';
   return mat;
@@ -130,6 +130,7 @@ function buildNinja(T, P) {
   const M = (opts, flash = true, rimK = 1, rimPow = 2.3) => {
     const physical = opts.clearcoat !== undefined || opts.sheen !== undefined;
     const m = physical ? new THREE.MeshPhysicalMaterial(opts) : new THREE.MeshStandardMaterial(opts);
+    m.userData.fighter = true;
     if (flash && !(opts.emissiveIntensity > 0.2)) {
       flashMats.push({ mat: m, e: m.emissive.clone(), i: m.emissiveIntensity });
       addRim(m, rimC, rimK, rimPow);
@@ -138,18 +139,22 @@ function buildNinja(T, P) {
   };
   const glow = (color, base, speed = 3.2, amp = 0.22) => {
     const m = new THREE.MeshStandardMaterial({ color: 0x140406, emissive: new THREE.Color(color), emissiveIntensity: base, roughness: 0.3, metalness: 0.2 });
+    m.userData.fighter = true;
     glowMats.push({ mat: m, base, speed, amp });
     return m;
   };
 
-  const cloth = M({ color: P.cloth, roughness: 0.86, metalness: 0.04, bumpMap: T.clothBump, bumpScale: 0.025, envMapIntensity: 0.35, sheen: 0.75, sheenRoughness: 0.72, sheenColor: new THREE.Color(0.55, 0.6, 0.78) }, true, 0.92, 2.3);
-  const clothAccent = M({ color: P.accent, roughness: 0.8, metalness: 0.05, bumpMap: T.clothBump, bumpScale: 0.02, envMapIntensity: 0.45, side: THREE.DoubleSide, sheen: 0.9, sheenRoughness: 0.58, sheenColor: new THREE.Color(0.95, 0.62, 0.58) }, true, 0.82, 2.4);
-  const armor = M({ color: P.armor, roughness: 0.32, metalness: 0.8, roughnessMap: T.metalRough, envMapIntensity: 1.05, clearcoat: 0.6, clearcoatRoughness: 0.22 }, true, 0.42, 2.8);
-  const armorDark = M({ color: P.armorDark, roughness: 0.4, metalness: 0.72, roughnessMap: T.metalRough, envMapIntensity: 0.9, clearcoat: 0.45, clearcoatRoughness: 0.3 }, true, 0.6, 2.6);
-  const trim = M({ color: P.trim, roughness: 0.27, metalness: 0.92, envMapIntensity: 1.25, clearcoat: 0.5, clearcoatRoughness: 0.14 }, true, 0.25, 3.0);
-  const leather = M({ color: P.leather, roughness: 0.72, metalness: 0.12, bumpMap: T.clothBump, bumpScale: 0.03, clearcoat: 0.22, clearcoatRoughness: 0.48 }, true, 0.92, 2.4);
-  const skin = M({ color: 0x2a1d19, roughness: 0.78, metalness: 0.05 }, true, 0.5, 2.6);
-  const glowMat = glow(P.glow, 2.7, 3.6, 0.24);
+  const F = T.fabric, A = T.armor, L = T.leather;
+  const nScale = (k) => new THREE.Vector2(k, k);
+  // every surface uses a tinted PBR set (albedo + tangent normal + packed roughness/metalness)
+  const cloth = M({ color: P.cloth, map: F.map, normalMap: F.normalMap, normalScale: nScale(0.62), roughnessMap: F.orm, roughness: 0.95, metalness: 0.04, envMapIntensity: 0.5, sheen: 0.6, sheenRoughness: 0.65, sheenColor: new THREE.Color(0.55, 0.62, 0.82) }, true, 0.95, 2.3);
+  const clothAccent = M({ color: P.accent, map: F.map, normalMap: F.normalMap, normalScale: nScale(0.52), roughnessMap: F.orm, roughness: 0.92, metalness: 0.05, envMapIntensity: 0.6, side: THREE.DoubleSide, sheen: 0.7, sheenRoughness: 0.55, sheenColor: new THREE.Color(0.95, 0.68, 0.62) }, true, 0.85, 2.4);
+  const armor = M({ color: P.armor, map: A.map, normalMap: A.normalMap, normalScale: nScale(0.72), roughnessMap: A.orm, metalnessMap: A.orm, roughness: 0.5, metalness: 1.0, envMapIntensity: 1.15, clearcoat: 0.55, clearcoatRoughness: 0.2 }, true, 0.42, 2.8);
+  const armorDark = M({ color: P.armorDark, map: A.map, normalMap: A.normalMap, normalScale: nScale(0.82), roughnessMap: A.orm, metalnessMap: A.orm, roughness: 0.58, metalness: 1.0, envMapIntensity: 1.0, clearcoat: 0.42, clearcoatRoughness: 0.28 }, true, 0.6, 2.6);
+  const trim = M({ color: P.trim, map: A.map, normalMap: A.normalMap, normalScale: nScale(0.5), roughnessMap: A.orm, metalnessMap: A.orm, roughness: 0.36, metalness: 1.0, envMapIntensity: 1.35, clearcoat: 0.45, clearcoatRoughness: 0.14 }, true, 0.25, 3.0);
+  const leather = M({ color: P.leather, map: L.map, normalMap: L.normalMap, normalScale: nScale(0.85), roughnessMap: L.orm, roughness: 0.92, metalness: 0.12, envMapIntensity: 0.55, clearcoat: 0.18, clearcoatRoughness: 0.48 }, true, 0.92, 2.4);
+  const skin = M({ color: 0x5a3d31, map: L.map, normalMap: L.normalMap, normalScale: nScale(0.35), roughnessMap: L.orm, roughness: 0.82, metalness: 0.04, envMapIntensity: 0.45 }, true, 0.5, 2.6);
+  const glowMat = glow(P.glow, 2.5, 3.6, 0.24);
 
   const { hips, torso, head, arms, legs } = rig;
   const bulk = oni ? 1.06 : 1.0; // ONI is a broader, heavier warrior
@@ -455,6 +460,7 @@ function buildRobot(T) {
   const M = (opts, flash = true, rimK = 1, rimPow = 2.4) => {
     const physical = opts.clearcoat !== undefined || opts.sheen !== undefined;
     const m = physical ? new THREE.MeshPhysicalMaterial(opts) : new THREE.MeshStandardMaterial(opts);
+    m.userData.fighter = true;
     if (flash && !(opts.emissiveIntensity > 0.2)) {
       flashMats.push({ mat: m, e: m.emissive.clone(), i: m.emissiveIntensity });
       addRim(m, RIM, rimK, rimPow);
@@ -463,19 +469,22 @@ function buildRobot(T) {
   };
   const glow = (color, base, speed = 4, amp = 0.2) => {
     const m = new THREE.MeshStandardMaterial({ color: 0x1a0802, emissive: new THREE.Color(color), emissiveIntensity: base, roughness: 0.3, metalness: 0.2 });
+    m.userData.fighter = true;
     glowMats.push({ mat: m, base, speed, amp });
     return m;
   };
-  // painted / oiled android plating gets a clearcoat lobe over the brushed metal
-  const steel = M({ color: 0x343c4a, roughness: 0.34, metalness: 0.93, roughnessMap: T.metalRough, envMapIntensity: 1.15, clearcoat: 0.62, clearcoatRoughness: 0.2 }, true, 0.36, 2.9);
-  const steelDark = M({ color: 0x12151c, roughness: 0.42, metalness: 0.88, roughnessMap: T.metalRough, envMapIntensity: 0.95, clearcoat: 0.5, clearcoatRoughness: 0.26 }, true, 0.72, 2.5);
-  const steelLight = M({ color: 0x6c7787, roughness: 0.25, metalness: 0.96, envMapIntensity: 1.25, clearcoat: 0.55, clearcoatRoughness: 0.14 }, true, 0.22, 3.2);
-  const rubber = M({ color: 0x08090c, roughness: 0.86, metalness: 0.1, envMapIntensity: 0.3 }, true, 1.05, 2.2);
-  const red = M({ color: 0x8a181b, roughness: 0.36, metalness: 0.6, envMapIntensity: 0.9, clearcoat: 0.85, clearcoatRoughness: 0.12 }, true, 0.5, 2.6);
-  const brass = M({ color: 0x8a6a38, roughness: 0.3, metalness: 0.94, envMapIntensity: 1.25, clearcoat: 0.4, clearcoatRoughness: 0.18 }, true, 0.25, 3.0);
-  const ember = glow(0xff5a1c, 3.0, 5.0, 0.22);
-  const hot = glow(0xffb03a, 3.6, 3.6, 0.16);
-  const plasma = glow(0xffd890, 4.2, 6.4, 0.3);
+  // painted / oiled android plating: panel seams, bolts and vents in a tinted PBR set
+  const PL = T.plating, L = T.leather;
+  const nScale = (k) => new THREE.Vector2(k, k);
+  const steel = M({ color: 0x637086, map: PL.map, normalMap: PL.normalMap, normalScale: nScale(0.8), roughnessMap: PL.orm, metalnessMap: PL.orm, roughness: 0.52, metalness: 1.0, envMapIntensity: 1.2, clearcoat: 0.55, clearcoatRoughness: 0.2 }, true, 0.36, 2.9);
+  const steelDark = M({ color: 0x2a303d, map: PL.map, normalMap: PL.normalMap, normalScale: nScale(0.9), roughnessMap: PL.orm, metalnessMap: PL.orm, roughness: 0.6, metalness: 1.0, envMapIntensity: 1.0, clearcoat: 0.42, clearcoatRoughness: 0.26 }, true, 0.72, 2.5);
+  const steelLight = M({ color: 0xaab7ca, map: PL.map, normalMap: PL.normalMap, normalScale: nScale(0.65), roughnessMap: PL.orm, metalnessMap: PL.orm, roughness: 0.4, metalness: 1.0, envMapIntensity: 1.35, clearcoat: 0.5, clearcoatRoughness: 0.14 }, true, 0.22, 3.2);
+  const rubber = M({ color: 0x1a1c22, map: L.map, normalMap: L.normalMap, normalScale: nScale(0.9), roughnessMap: L.orm, roughness: 0.96, metalness: 0.1, envMapIntensity: 0.4 }, true, 1.05, 2.2);
+  const red = M({ color: 0xb62a2f, map: PL.map, normalMap: PL.normalMap, normalScale: nScale(0.6), roughnessMap: PL.orm, metalnessMap: PL.orm, roughness: 0.44, metalness: 1.0, envMapIntensity: 1.05, clearcoat: 0.85, clearcoatRoughness: 0.12 }, true, 0.5, 2.6);
+  const brass = M({ color: 0xc79e5c, map: PL.map, normalMap: PL.normalMap, normalScale: nScale(0.45), roughnessMap: PL.orm, metalnessMap: PL.orm, roughness: 0.4, metalness: 1.0, envMapIntensity: 1.35, clearcoat: 0.4, clearcoatRoughness: 0.18 }, true, 0.25, 3.0);
+  const ember = glow(0xff5a1c, 2.8, 5.0, 0.22);
+  const hot = glow(0xffb03a, 3.4, 3.6, 0.16);
+  const plasma = glow(0xffd890, 4.0, 6.4, 0.3);
   const { hips, torso, head, arms, legs } = rig;
 
   // ---------------- pelvis ----------------
@@ -694,13 +703,13 @@ function buildRobot(T) {
 const PALETTES = {
   // KAZE — charcoal shinobi with blood-red wraps and a crimson rim
   kaze: {
-    cloth: 0x0f1116, accent: 0x5e0f18, armor: 0x6c1420, armorDark: 0x181b23, trim: 0xa88652,
-    leather: 0x17110f, glow: 0xff2a40, rim: 0xff3a26,
+    cloth: 0x212531, accent: 0x9c1f2e, armor: 0xa82434, armorDark: 0x2e3340, trim: 0xd8b272,
+    leather: 0x36231d, glow: 0xff3548, rim: 0xff4a38,
   },
   // ONI — azure oni-samurai: night-blue slate and steel, rimmed in cold cyan
   oni: {
-    cloth: 0x2c3242, accent: 0x14285c, armor: 0x1d376e, armorDark: 0x0f1626, trim: 0xb9c6dc,
-    leather: 0x141821, glow: 0x46d6ff, rim: 0x2a9cff, variant: 'oni',
+    cloth: 0x46506c, accent: 0x274ea6, armor: 0x3560bc, armorDark: 0x24304c, trim: 0xdce6f6,
+    leather: 0x2a3142, glow: 0x52dcff, rim: 0x3a9cff, variant: 'oni',
   },
 };
 

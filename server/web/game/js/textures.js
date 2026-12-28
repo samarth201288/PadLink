@@ -1,5 +1,5 @@
 // =====================================================================
-// Shadow Clash — procedural textures (PBR maps, sprites, banners)
+// Taddow Clash — procedural textures (PBR maps, sprites, banners)
 // =====================================================================
 import * as THREE from 'three';
 
@@ -505,6 +505,248 @@ export function makeMetalRough() {
   }
   const t = tex(c, { srgb: false, clamp: false }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2);
   return t;
+}
+
+// ---------------------------------------------------------------------
+// Fighter PBR sets — albedo + tangent normal + packed ORM (R: AO, G: roughness,
+// B: metalness). Every set tiles seamlessly and is tinted by the material's
+// colour, so KAZE, ONI and RONIN-9 get real surface grain, scratches, seams
+// and rivets instead of flat vertex-free plastic.
+// ---------------------------------------------------------------------
+function pbrTile(c, srgb, aniso, rx = 2, ry = 2) {
+  const t = tileTex(c, { srgb, aniso });
+  t.repeat.set(rx, ry);
+  return t;
+}
+function tileTex(c, { srgb = false, aniso = 8 } = {}) {
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.anisotropy = aniso;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.needsUpdate = true;
+  return t;
+}
+function tileNormal(src, size, strength, aniso) {
+  const t = heightToNormal(src, size, strength, aniso);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+/** Woven cloth: 45° twill ribs, warp/weft threads and slub streaks. */
+export function makeFighterFabric(aniso = 8) {
+  const S = 512, TAU = Math.PI * 2;
+  const hc = canvas(S), hx = hc.getContext('2d');
+  const ac = canvas(S), ax = ac.getContext('2d');
+  const oc = canvas(S), ox = oc.getContext('2d');
+  const hi = hx.createImageData(S, S), ai = ax.createImageData(S, S), oi = ox.createImageData(S, S);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const u = x / S, v = y / S, k = (y * S + x) * 4;
+      const tw = Math.sin(TAU * (u * 26 + v * 26));
+      const weft = Math.sin(TAU * v * 96);
+      const warp = Math.sin(TAU * u * 96);
+      const slub = Math.sin(TAU * (u * 3 + v * 5) + Math.sin(TAU * v * 2) * 1.3);
+      const grain = Math.sin(TAU * (u * 17 + v * 29) + 1.7) * 0.5 + Math.sin(TAU * (u * 41 - v * 37) + 0.4) * 0.35;
+      const weave = 0.5 + 0.22 * tw + 0.075 * weft + 0.075 * warp + 0.045 * slub + 0.03 * grain;
+      const hv = Math.max(0, Math.min(1, weave)) * 255;
+      hi.data[k] = hi.data[k + 1] = hi.data[k + 2] = hv; hi.data[k + 3] = 255;
+      const av = Math.max(0.78, Math.min(1, 0.925 + 0.062 * tw + 0.022 * weft + 0.02 * warp + 0.018 * slub + 0.012 * grain)) * 255;
+      ai.data[k] = av; ai.data[k + 1] = av * 0.985; ai.data[k + 2] = av * 0.955; ai.data[k + 3] = 255;
+      // rough matte fibres; thread crowns catch a touch more light
+      oi.data[k] = 255;
+      oi.data[k + 1] = Math.max(180, Math.min(255, 228 + 14 * tw + 8 * grain));
+      oi.data[k + 2] = 18; oi.data[k + 3] = 255;
+    }
+  }
+  hx.putImageData(hi, 0, 0); ax.putImageData(ai, 0, 0); ox.putImageData(oi, 0, 0);
+  return {
+    map: pbrTile(ac, true, aniso, 2, 2),
+    normalMap: tileNormal(hc, S, 2.5, aniso),
+    orm: pbrTile(oc, false, aniso, 2, 2),
+  };
+}
+
+/** Forged and lacquered armour: hammer dimples, brushed grain, scratches and worn pits. */
+export function makeFighterArmor(aniso = 8) {
+  const S = 512, r = rng(919);
+  const hc = canvas(S), hx = hc.getContext('2d');
+  const ac = canvas(S), ax = ac.getContext('2d');
+  const oc = canvas(S), ox = oc.getContext('2d');
+  hx.fillStyle = '#7c7c7c'; hx.fillRect(0, 0, S, S);
+  ax.fillStyle = '#e9e5df'; ax.fillRect(0, 0, S, S);
+  ox.fillStyle = 'rgba(0,0,0,0)'; ox.fillRect(0, 0, S, S);
+  ox.fillStyle = 'rgb(0,202,250)'; ox.fillRect(0, 0, S, S); // R=0, G=0.79 rough, B=0.98 metal
+  // broadband patina clouds so the lacquer is never a flat colour
+  for (let i = 0; i < 46; i++) {
+    const px = r() * S, py = r() * S, rad = 28 + r() * 90;
+    const g = ax.createRadialGradient(px, py, 0, px, py, rad);
+    const dark = r() > 0.45;
+    g.addColorStop(0, dark ? 'rgba(70,58,48,0.10)' : 'rgba(255,250,240,0.10)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ax.fillStyle = g; ax.beginPath(); ax.arc(px, py, rad, 0, Math.PI * 2); ax.fill();
+  }
+  // hammered forge dimples
+  for (let i = 0; i < 90; i++) {
+    const px = r() * S, py = r() * S, rad = 7 + r() * 19, sq = 0.55 + r() * 0.7;
+    const dir = r() > 0.5 ? 1 : 0;
+    hx.save(); hx.translate(px, py); hx.scale(1, sq);
+    const hg = hx.createRadialGradient(0, 0, 0, 0, 0, rad);
+    hg.addColorStop(0, dir ? 'rgba(40,40,40,0.34)' : 'rgba(225,225,225,0.26)');
+    hg.addColorStop(0.65, dir ? 'rgba(70,70,70,0.12)' : 'rgba(190,190,190,0.10)');
+    hg.addColorStop(1, 'rgba(128,128,128,0)');
+    hx.fillStyle = hg; hx.beginPath(); hx.arc(0, 0, rad, 0, Math.PI * 2); hx.fill(); hx.restore();
+    const ag = ax.createRadialGradient(px, py, 0, px, py, rad);
+    ag.addColorStop(0, dir ? 'rgba(60,50,42,0.09)' : 'rgba(255,255,250,0.08)'); ag.addColorStop(1, 'rgba(0,0,0,0)');
+    ax.fillStyle = ag; ax.beginPath(); ax.arc(px, py, rad, 0, Math.PI * 2); ax.fill();
+  }
+  // fine brushed grain
+  for (let i = 0; i < 1500; i++) {
+    const y = r() * S, x = r() * S, w = 16 + r() * 130, tilt = (r() - 0.5) * 6;
+    const l = 96 + Math.floor(r() * 70), a = 0.04 + r() * 0.08;
+    hx.strokeStyle = `rgba(${l},${l},${l},${a})`; hx.lineWidth = 0.6 + r() * 1.1;
+    hx.beginPath(); hx.moveTo(x, y); hx.lineTo(x + w, y + tilt); hx.stroke();
+    const al = l > 130 ? 255 : 150;
+    ax.strokeStyle = `rgba(${al},${al - 4},${al - 10},${a * 0.75})`; ax.lineWidth = 0.6 + r() * 0.9;
+    ax.beginPath(); ax.moveTo(x, y); ax.lineTo(x + w, y + tilt); ax.stroke();
+  }
+  // battle scratches (dark groove with a bright polished lip) — also polish roughness down
+  for (let i = 0; i < 64; i++) {
+    let px = r() * S, py = r() * S, ang = r() * Math.PI * 2;
+    const segs = 2 + Math.floor(r() * 3), pts = [[px, py]];
+    for (let s = 0; s < segs; s++) { ang += (r() - 0.5) * 0.7; const len = 8 + r() * 30; px += Math.cos(ang) * len; py += Math.sin(ang) * len; pts.push([px, py]); }
+    const strong = r() > 0.55;
+    for (const [ctx2, col, lw] of [[hx, strong ? 'rgba(35,35,35,0.62)' : 'rgba(60,60,60,0.38)', 1.5], [hx, 'rgba(220,220,220,0.30)', 0.6]]) {
+      ctx2.strokeStyle = col; ctx2.lineWidth = lw; ctx2.beginPath();
+      pts.forEach(([x, y], j) => { const ox2 = col.includes('220') ? 1.2 : 0; if (j) ctx2.lineTo(x + ox2, y - ox2); else ctx2.moveTo(x + ox2, y - ox2); }); ctx2.stroke();
+    }
+    ax.strokeStyle = strong ? 'rgba(255,252,245,0.5)' : 'rgba(250,246,238,0.26)'; ax.lineWidth = 1.1; ax.beginPath();
+    pts.forEach(([x, y], j) => { if (j) ax.lineTo(x, y); else ax.moveTo(x, y); }); ax.stroke();
+    ox.strokeStyle = 'rgba(0,120,250,0.55)'; ox.lineWidth = 1.4; ox.beginPath();
+    pts.forEach(([x, y], j) => { if (j) ox.lineTo(x, y); else ox.moveTo(x, y); }); ox.stroke();
+  }
+  // pitted wear & dry scuffs
+  for (let i = 0; i < 120; i++) {
+    const x = r() * S, y = r() * S, rx = 1 + r() * 4, ry = 0.6 + r() * 2.2, rot = r() * Math.PI;
+    hx.fillStyle = `rgba(30,30,30,${0.22 + r() * 0.3})`; hx.beginPath(); hx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); hx.fill();
+    ax.fillStyle = `rgba(65,52,44,${0.22 + r() * 0.28})`; ax.beginPath(); ax.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); ax.fill();
+    ox.fillStyle = `rgba(0,${190 + Math.floor(r() * 55)},150,0.6)`; ox.beginPath(); ox.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); ox.fill();
+  }
+  return {
+    map: pbrTile(ac, true, aniso, 2, 2),
+    normalMap: tileNormal(hc, S, 2.7, aniso),
+    orm: pbrTile(oc, false, aniso, 2, 2),
+  };
+}
+
+/** Android combat plating: inset panel seams, bevels, hex bolts, vents and brushed grain. */
+export function makeFighterPlating(aniso = 8) {
+  const S = 512, r = rng(1337);
+  const hc = canvas(S), hx = hc.getContext('2d');
+  const ac = canvas(S), ax = ac.getContext('2d');
+  const oc = canvas(S), ox = oc.getContext('2d');
+  hx.fillStyle = '#9a9a9a'; hx.fillRect(0, 0, S, S);
+  ax.fillStyle = '#e2e4e8'; ax.fillRect(0, 0, S, S);
+  ox.fillStyle = 'rgb(0,184,250)'; ox.fillRect(0, 0, S, S); // roughness ~0.72, metalness ~0.98
+  // brushed grain (horizontal)
+  for (let i = 0; i < 1700; i++) {
+    const x = r() * S, y = r() * S, w = 20 + r() * 150, h = 0.6 + r() * 1.5;
+    const l = 110 + Math.floor(r() * 90), a = 0.035 + r() * 0.075;
+    hx.fillStyle = `rgba(${l},${l},${l},${a})`; hx.fillRect(x, y, w, h); if (x + w > S) hx.fillRect(x - S, y, w, h);
+    const al = l > 150 ? 255 : 165;
+    ax.fillStyle = `rgba(${al},${al + 2},${al + 8},${a * 0.8})`; ax.fillRect(x, y, w, h); if (x + w > S) ax.fillRect(x - S, y, w, h);
+  }
+  // four big panels per tile with a subtle inset bevel
+  const panels = [[0, 0], [256, 0], [0, 256], [256, 256]];
+  for (const [px, py] of panels) {
+    // panel inner bevel highlight / shadow lines
+    hx.strokeStyle = 'rgba(235,235,235,0.55)'; hx.lineWidth = 2; hx.strokeRect(px + 7.5, py + 7.5, 241, 241);
+    hx.strokeStyle = 'rgba(25,25,25,0.65)'; hx.lineWidth = 3; hx.strokeRect(px + 5, py + 5, 246, 246);
+    ax.strokeStyle = 'rgba(255,255,255,0.45)'; ax.lineWidth = 1.6; ax.strokeRect(px + 8, py + 8, 240, 240);
+    // sub-panel groove: asymmetric L cut
+    const sub = (px + py) % 512 === 0;
+    const gx = px + (sub ? 168 : 96), gy = py + (sub ? 96 : 168);
+    hx.strokeStyle = 'rgba(20,20,20,0.78)'; hx.lineWidth = 4;
+    hx.beginPath(); hx.moveTo(gx, py + 14); hx.lineTo(gx, gy); hx.lineTo(px + 242, gy); hx.stroke();
+    hx.strokeStyle = 'rgba(230,230,230,0.42)'; hx.lineWidth = 1.4;
+    hx.beginPath(); hx.moveTo(gx + 4, py + 14); hx.lineTo(gx + 4, gy + 4); hx.lineTo(px + 242, gy + 4); hx.stroke();
+    ax.strokeStyle = 'rgba(45,48,55,0.85)'; ax.lineWidth = 3.4;
+    ax.beginPath(); ax.moveTo(gx, py + 14); ax.lineTo(gx, gy); ax.lineTo(px + 242, gy); ax.stroke();
+    ox.strokeStyle = 'rgba(0,220,130,0.9)'; ox.lineWidth = 4;
+    ox.beginPath(); ox.moveTo(gx, py + 14); ox.lineTo(gx, gy); ox.lineTo(px + 242, gy); ox.stroke();
+    // hex bolts at panel corners
+    for (const [bx, by] of [[px + 24, py + 24], [px + 232, py + 24], [px + 24, py + 232], [px + 232, py + 232]]) {
+      for (const [ctx2, col] of [[hx, 'rgba(235,235,235,0.95)'], [ax, '#f8f9fb'], [ox, 'rgb(0,140,255)']]) {
+        ctx2.fillStyle = 'rgba(20,20,20,0.7)'; ctx2.beginPath(); ctx2.arc(bx + 1, by + 1.5, 8.5, 0, Math.PI * 2); ctx2.fill();
+        ctx2.fillStyle = col; ctx2.beginPath(); ctx2.arc(bx, by, 6.5, 0, Math.PI * 2); ctx2.fill();
+      }
+      hx.fillStyle = 'rgba(35,35,35,0.85)'; hx.beginPath(); hx.moveTo(bx - 3.2, by); hx.lineTo(bx, by - 3.2); hx.lineTo(bx + 3.2, by); hx.lineTo(bx, by + 3.2); hx.closePath(); hx.fill();
+      ax.fillStyle = 'rgba(60,64,72,0.75)'; ax.beginPath(); ax.moveTo(bx - 3, by); ax.lineTo(bx, by - 3); ax.lineTo(bx + 3, by); ax.lineTo(bx, by + 3); ax.closePath(); ax.fill();
+    }
+    // cooling vent: four recessed slots
+    const vx = px + (sub ? 38 : 164), vy = py + (sub ? 166 : 38);
+    for (let i = 0; i < 4; i++) {
+      const sy = vy + i * 12;
+      hx.fillStyle = 'rgba(18,18,18,0.86)'; hx.fillRect(vx, sy, 54, 5);
+      hx.fillStyle = 'rgba(235,235,235,0.55)'; hx.fillRect(vx, sy + 5, 54, 1.8);
+      ax.fillStyle = 'rgba(28,30,36,0.9)'; ax.fillRect(vx, sy, 54, 5);
+      ax.fillStyle = 'rgba(255,255,255,0.35)'; ax.fillRect(vx, sy + 5, 54, 1.5);
+      ox.fillStyle = 'rgb(0,245,120)'; ox.fillRect(vx, sy, 54, 5);
+    }
+  }
+  // major seam shadows at panel borders
+  for (const p of [0, 256, 512]) {
+    hx.fillStyle = 'rgba(15,15,15,0.9)'; hx.fillRect(p - 3, 0, 6, S); hx.fillRect(0, p - 3, S, 6);
+    ax.fillStyle = 'rgba(40,42,48,0.92)'; ax.fillRect(p - 2.5, 0, 5, S); ax.fillRect(0, p - 2.5, S, 5);
+    ox.fillStyle = 'rgb(0,238,110)'; ox.fillRect(p - 3, 0, 6, S); ox.fillRect(0, p - 3, S, 6);
+  }
+  // small scratches and grime
+  for (let i = 0; i < 26; i++) {
+    const x = r() * S, y = r() * S, a = r() * Math.PI, len = 10 + r() * 42;
+    const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
+    hx.strokeStyle = 'rgba(235,235,235,0.45)'; hx.lineWidth = 1.1; hx.beginPath(); hx.moveTo(x, y); hx.lineTo(x2, y2); hx.stroke();
+    ax.strokeStyle = 'rgba(245,247,250,0.5)'; ax.lineWidth = 1; ax.beginPath(); ax.moveTo(x, y); ax.lineTo(x2, y2); ax.stroke();
+  }
+  return {
+    map: pbrTile(ac, true, aniso, 2, 2),
+    normalMap: tileNormal(hc, S, 3.4, aniso),
+    orm: pbrTile(oc, false, aniso, 2, 2),
+  };
+}
+
+/** Pebbled leather / rubber grain. */
+export function makeFighterLeather(aniso = 8) {
+  const S = 256, r = rng(577);
+  const hc = canvas(S), hx = hc.getContext('2d');
+  const ac = canvas(S), ax = ac.getContext('2d');
+  const oc = canvas(S), ox = oc.getContext('2d');
+  hx.fillStyle = '#828282'; hx.fillRect(0, 0, S, S);
+  ax.fillStyle = '#e6e0d8'; ax.fillRect(0, 0, S, S);
+  ox.fillStyle = 'rgb(0,240,20)'; ox.fillRect(0, 0, S, S);
+  for (let i = 0; i < 420; i++) {
+    const px = r() * S, py = r() * S, rx = 2.5 + r() * 6.5, ry = 1.8 + r() * 4.5, rot = r() * Math.PI;
+    const dark = r() > 0.4;
+    for (let oy = -S; oy <= S; oy += S) for (let ox2 = -S; ox2 <= S; ox2 += S) {
+      const cx = px + ox2, cy = py + oy;
+      if (cx < -12 || cx > S + 12 || cy < -12 || cy > S + 12) continue;
+      const hg = hx.createRadialGradient(cx, cy, 0, cx, cy, rx);
+      hg.addColorStop(0, dark ? 'rgba(40,40,40,0.34)' : 'rgba(220,220,220,0.24)'); hg.addColorStop(1, 'rgba(128,128,128,0)');
+      hx.fillStyle = hg; hx.beginPath(); hx.ellipse(cx, cy, rx, ry, rot, 0, Math.PI * 2); hx.fill();
+      const ag = ax.createRadialGradient(cx, cy, 0, cx, cy, rx);
+      ag.addColorStop(0, dark ? 'rgba(55,42,34,0.16)' : 'rgba(255,248,238,0.10)'); ag.addColorStop(1, 'rgba(0,0,0,0)');
+      ax.fillStyle = ag; ax.beginPath(); ax.ellipse(cx, cy, rx, ry, rot, 0, Math.PI * 2); ax.fill();
+    }
+  }
+  for (let i = 0; i < 24; i++) {
+    const x = r() * S, y = r() * S, len = 14 + r() * 40, a = r() * Math.PI;
+    const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
+    hx.strokeStyle = 'rgba(35,35,35,0.28)'; hx.lineWidth = 1.1; hx.beginPath(); hx.moveTo(x, y); hx.lineTo(x2, y2); hx.stroke();
+    ax.strokeStyle = 'rgba(70,55,45,0.22)'; ax.lineWidth = 1; ax.beginPath(); ax.moveTo(x, y); ax.lineTo(x2, y2); ax.stroke();
+  }
+  return {
+    map: pbrTile(ac, true, aniso, 3, 3),
+    normalMap: tileNormal(hc, S, 2.2, aniso),
+    orm: pbrTile(oc, false, aniso, 3, 3),
+  };
 }
 
 // ---------------------------------------------------------------------

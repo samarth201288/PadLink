@@ -1,5 +1,5 @@
 // =====================================================================
-// Shadow Clash — input: PadLink phone feed, keyboard and PC gamepads
+// Taddow Clash — input: PadLink phone feed, keyboard and PC gamepads
 // =====================================================================
 export const BITS = { A: 1, B: 2, X: 4, Y: 8, LB: 16, RB: 32, BACK: 64, START: 128, L3: 256, R3: 512, GUIDE: 1024, SHARE: 2048, TOUCHPAD: 4096 };
 export const DP = { UP: 1, RIGHT: 2, DOWN: 4, LEFT: 8 };

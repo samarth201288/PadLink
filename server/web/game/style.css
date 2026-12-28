@@ -1,5 +1,5 @@
 /* =====================================================================
-   SHADOW CLASH — Arena of Shadows · interface styling
+   TADDOW CLASH — Arena of Shadows · interface styling
    ===================================================================== */
 :root {
   --crimson: #ff3348;
@@ -123,9 +123,10 @@ body.cinema #letterTop { transform: translateY(-100%); } body.cinema #letterBott
 .tool-btn {
   padding: 8px 13px; border-radius: 7px; font-size: 10.5px; font-weight: 700; letter-spacing: 1.6px;
   color: rgba(244,239,230,.72); background: rgba(10, 13, 22, 0.55); border: 1px solid var(--line);
-  backdrop-filter: blur(8px); transition: .18s;
+  backdrop-filter: blur(8px); transition: .18s; white-space: nowrap;
 }
 .tool-btn:hover { color: #fff; border-color: rgba(255, 208, 138, 0.5); background: rgba(24, 20, 22, 0.8); }
+#btnQuality { min-width: 158px; text-align: center; }
 
 .menu-main {
   flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(400px, 1.04fr) minmax(380px, 0.86fr);
@@ -568,6 +569,11 @@ kbd.stick { color: #e6e9f2; font-size: 10.5px; }
   .tagline { display: none; }
   .howto-grid { grid-template-columns: 1fr; }
   .tutorial-card { width: min(560px, 92vw); }
+}
+@media (max-width: 720px) {
+  .menu-tools { gap: 5px; }
+  .tool-btn { padding: 7px 8px; font-size: 9px; letter-spacing: 1px; }
+  #btnQuality { min-width: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }

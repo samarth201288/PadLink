@@ -1,5 +1,5 @@
 // =====================================================================
-// Shadow Clash — procedural world: ridged terrain, city, ocean, foliage,
+// Taddow Clash — procedural world: ridged terrain, city, ocean, foliage,
 // simulated particles. Everything here degrades gracefully by perf level.
 // =====================================================================
 import * as THREE from 'three';

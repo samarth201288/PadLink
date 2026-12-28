@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#070910">
-  <title>Shadow Clash — Arena of Shadows</title>
+  <title>Taddow Clash — Arena of Shadows</title>
   <link rel="stylesheet" href="/game-assets/style.css">
   <script type="importmap">
   {
@@ -17,7 +17,7 @@
 </head>
 <body>
 <div id="app">
-  <canvas id="stage3d" aria-label="Shadow Clash 3D arena"></canvas>
+  <canvas id="stage3d" aria-label="Taddow Clash 3D arena"></canvas>
   <div id="vignette"></div>
   <div id="letterTop" class="letterbox"></div>
   <div id="letterBottom" class="letterbox"></div>
@@ -121,6 +121,7 @@
         </div>
         <div class="menu-tools">
           <span class="season-pill"><i></i> ARENA OF SHADOWS</span>
+          <button id="btnQuality" class="tool-btn" type="button" title="Graphics quality">GRAPHICS: AUTO</button>
           <button id="btnSound" class="tool-btn" type="button">SOUND: ON</button>
           <button id="btnFull" class="tool-btn" type="button">FULLSCREEN</button>
         </div>
@@ -130,12 +131,12 @@
         <section class="hero">
           <span class="hero-kanji" aria-hidden="true">影</span>
           <p class="eyebrow"><i></i><span>ENTER THE SHADOW ARENA</span><em>シャドウ・クラッシュ</em></p>
-          <h1 class="logo">SHADOW<span>CLASH</span></h1>
+          <h1 class="logo">TADDOW<span>CLASH</span></h1>
           <p class="tagline">A realistic 3D fighting duel under a midnight moon. Learn the controls in 30 seconds, then break your rival with steel, shadow and precision.</p>
 
           <div class="hero-facts" aria-hidden="true">
             <span><b>3D</b> REALISTIC ARENA</span>
-            <span><b>200</b> HEALTH</span>
+            <span><b>300</b> HEALTH</span>
             <span><b>2:00</b> ROUNDS</span>
             <span><b>∞</b> TRAINING</span>
           </div>
@@ -188,7 +189,7 @@
             <p class="pane-note" id="diffNote">Balanced reactions and combos. A fair first fight.</p>
             <ul class="pane-list">
               <li><b>Warm-up</b> 30 seconds, guided step by step</li>
-              <li><b>Duel</b> One continuous fight · 2:00 round · 200 HP each</li>
+              <li><b>Duel</b> One continuous fight · 2:00 round · 300 HP each</li>
               <li><b>Overtime</b> Timer at 0:00? +1:00 is added, RONIN-9 keeps its damage</li>
               <li><b>Second Wind</b> If KAZE falls, he rises again with full health</li>
               <li><b>Victory</b> Only when RONIN-9 is eliminated</li>
@@ -208,7 +209,7 @@
           <div class="pane" id="pane-multi">
             <div class="pane-tag"><i></i> MODE 02 · LOCAL VERSUS</div>
             <h2>Multiplayer <em>1 v 1</em></h2>
-            <p class="pane-desc">Two fighters, one screen. Each player uses a phone as a controller — or the keyboard. 2:00 rounds, 200 HP each. First to win two rounds takes the match.</p>
+            <p class="pane-desc">Two fighters, one screen. Each player uses a phone as a controller — or the keyboard. 2:00 rounds, 300 HP each. First to win two rounds takes the match.</p>
             <div class="join-grid">
               <div class="join-card p1">
                 <div class="join-head"><span class="dot" id="joinDot1"></span><b>PLAYER 1</b><small id="joinName1">No phone</small></div>
@@ -327,7 +328,7 @@
           <div class="move-row"><kbd class="btn lt">LT</kbd><kbd class="btn lb">LB</kbd><div><b>Guard</b><span>Hold to block. Guard meter breaks if you turtle too long</span></div></div>
           <div class="move-row"><kbd class="btn rt">RT</kbd><kbd class="btn rb">RB</kbd><div><b>Shadow Dash</b><span>Quick evasive step. Hold a direction for forward / back dash</span></div></div>
           <h3>Game modes</h3>
-          <p class="howto-text"><b>Single Player:</b> 30s warm-up, then one continuous duel with 2:00 on the clock and 200 HP each. If time runs out, overtime is added and RONIN-9 keeps its damage. If KAZE falls, Second Wind restores his health. Victory comes only when RONIN-9 is eliminated.</p>
+          <p class="howto-text"><b>Single Player:</b> 30s warm-up, then one continuous duel with 2:00 on the clock and 300 HP each. If time runs out, overtime is added and RONIN-9 keeps its damage. If KAZE falls, Second Wind restores his health. Victory comes only when RONIN-9 is eliminated.</p>
           <p class="howto-text"><b>Training:</b> 30s guided drill, then endless free practice — press <kbd>Esc</kbd> to exit. <b>Multiplayer:</b> local 1v1, best of 3 rounds of 2:00; when time runs out the healthier fighter wins the round.</p>
           <h3>Tips</h3>
           <p class="howto-text">Guard chips a little health — block the kick, then punish the recovery. Shadow Blast costs 35 energy; whiffing it leaves you open. A fully charged shadow meter makes your fighter glow — spend it before it goes to waste.</p>

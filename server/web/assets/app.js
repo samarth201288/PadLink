@@ -17,7 +17,7 @@
   const DP = { up: 1, right: 2, down: 4, left: 8 };
 
   // Opening /pad2 turns this page into the Player 2 controller for the
-  // built-in Shadow Clash game.  Player 1 keeps using the normal page.
+  // built-in Taddow Clash game.  Player 1 keeps using the normal page.
   const PAD_SLOT = /^\/pad2(?:\/|$)/.test(location.pathname) ? 2 : 1;
 
   const $ = (id) => document.getElementById(id);

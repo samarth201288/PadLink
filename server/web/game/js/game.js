@@ -1,5 +1,5 @@
 // =====================================================================
-// Shadow Clash — game orchestrator (modes, tutorial, rounds, HUD, camera)
+// Taddow Clash — game orchestrator (modes, tutorial, rounds, HUD, camera)
 // =====================================================================
 import * as THREE from 'three';
 import { Arena } from './arena.js';
@@ -64,6 +64,19 @@ const camLook = new THREE.Vector3(0, 1.5, 0);
 const _look = new THREE.Vector3();
 const lastRumbleAt = { 1: 0, 2: 0 };
 const perf = { warm: 0, t: 0, frames: 0, level: 0 };
+// Graphics override chosen from the menu. "auto" keeps the adaptive tier
+// (and lets the frame-rate governor step between Full / Reduced / Light);
+// the other modes lock a tier so all 16 rendering systems can be forced on.
+const QUALITY_MODES = ['auto', 'full', 'reduced', 'light'];
+const QUALITY_LEVEL = { full: 0, reduced: 1, light: 2 };
+const QUALITY_LABEL = { auto: 'AUTO', full: 'FULL', reduced: 'REDUCED', light: 'LIGHT' };
+const QUALITY_NOTES = {
+  auto: 'Graphics: automatic — adapts between Full, Reduced and Light.',
+  full: 'Graphics: FULL — PBR, HDRI, soft shadows, SSR, planar reflections, full clouds, fog, god rays, vapor, anamorphic lens and LUT grade.',
+  reduced: 'Graphics: REDUCED — post-processing pipeline at lower resolution with fewer cloud slices and ocean waves.',
+  light: 'Graphics: LIGHT — direct render without post-processing for weak integrated GPUs.',
+};
+let qualityMode = 'auto';
 
 const G = {
   state: 'loading', mode: 'single', difficulty: 'normal',
@@ -86,7 +99,7 @@ function cacheEls() {
     'stage3d', 'fightHud', 'panel1', 'panel2', 'name1', 'name2', 'sub1', 'sub2', 'port2', 'hp1', 'hp2', 'ghost1', 'ghost2',
     'meter1', 'meter2', 'sf1', 'sf2', 'roundLabel', 'timer', 'combo1', 'combo2', 'pips1', 'pips2', 'tutorialCard', 'tutTime',
     'tutDots', 'tutPrompt', 'tutHint', 'tutBar', 'callout', 'calloutText', 'btnPause', 'banner', 'bannerSmall', 'bannerBig',
-    'bannerSub', 'hitFlash', 'menu', 'btnSound', 'btnFull', 'diffChips', 'diffNote', 'startSingle', 'startMulti', 'startTraining',
+    'bannerSub', 'hitFlash', 'menu', 'btnQuality', 'btnSound', 'btnFull', 'diffChips', 'diffNote', 'startSingle', 'startMulti', 'startTraining',
     'joinDot1', 'joinDot2', 'joinName1', 'joinName2', 'joinUrl1', 'joinUrl2', 'menuPadStatus', 'menuPadText', 'loading', 'pause',
     'qrSingle', 'qrTrain', 'qrPad1', 'qrPad2', 'singleDot', 'singleName', 'singleUrl', 'trainDot', 'trainName', 'trainUrl',
     'qrPause', 'pauseDot', 'pauseName', 'pauseUrl',
@@ -191,7 +204,7 @@ function toggleSound() {
   soundInit();
   const muted = !audio.muted;
   audio.setMuted(muted);
-  try { localStorage.setItem('shadowclash.muted', muted ? '1' : '0'); } catch (e) { /* ignore */ }
+  try { localStorage.setItem('taddowclash.muted', muted ? '1' : '0'); } catch (e) { /* ignore */ }
   syncSoundBtn();
   if (!muted) audio.click();
   toast(muted ? 'Sound muted' : 'Sound on', 1200);
@@ -666,7 +679,7 @@ function registerHit(att, def, move, dir, opts = {}) {
   if (blocked) {
     const res = def.takeBlock(att, move, dir, ctx);
     holdDummy(res);
-    G.hitstop = Math.max(G.hitstop, opts.blast ? 0.06 : 0.045);
+    G.hitstop = Math.max(G.hitstop, opts.blast ? 0.04 : 0.022);
     shakeBar(def.id);
     if (res.guardBreak) {
       fx.spawnGuardBreak(hx, hy, def.shieldColor);
@@ -698,7 +711,7 @@ function registerHit(att, def, move, dir, opts = {}) {
   c.hits++; c.dmg += dealt; c.timer = 1.5;
   if (c.hits > G.stats.combo[att.id]) G.stats.combo[att.id] = c.hits;
 
-  G.hitstop = Math.max(G.hitstop, (move.hitstop || 0.05) + (res.dead ? 0.05 : 0));
+  G.hitstop = Math.max(G.hitstop, (move.hitstop || 0.04) + (res.dead ? 0.05 : 0));
   fx.spawnHit(hx, hy, att.fxColor, heavy, false);
   if (opts.blast) { fx.spawnBurst(hx, hy, att.fxColor, 16, 1.2); audio.blastHit(); }
   else audio.hit(Math.min(1.6, 0.55 + dealt / 12), heavy);
@@ -721,14 +734,20 @@ function onDeath(att, def, opts) {
 
 function resolveCombat() {
   const pairs = [[F1, F2], [F2, F1]];
+  // Evaluate both fighters' active attacks before applying anything. If both
+  // connect on the same frame they trade damage evenly, instead of one fighter
+  // (always F1) landing first and cancelling the other's hit.
+  const hits = [];
   for (const [att, def] of pairs) {
     if (G.state !== 'fight' && G.state !== 'tutorial') return;
     if (att.state !== 'attack' || !att.move || att.move.projectile) continue;
     const m = att.getHit(def);
     if (!m) continue;
-    att.hitDone = true;
+    hits.push({ att, def, m, blocked: (def.state === 'block' || def.state === 'blockstun') && def.grounded });
+  }
+  for (const h of hits) h.att.hitDone = true;
+  for (const { att, def, m, blocked } of hits) {
     const dir = att.facing || 1;
-    const blocked = (def.state === 'block' || def.state === 'blockstun') && def.grounded;
     registerHit(att, def, m, dir, {
       blocked,
       x: def.x - dir * 0.15,
@@ -739,8 +758,8 @@ function resolveCombat() {
   }
 }
 
-const BLAST_MOVE = { label: 'SHADOW BLAST', dmg: 13, kb: 5.0, hitstun: 0.42, blockstun: 0.3, guardDmg: 34, lift: 3.2, knockdown: true, meter: 0, hitstop: 0.085, heavyFx: true };
-const BLAST_BLOCKED = { label: 'SHADOW BLAST', dmg: 13, kb: 4.4, hitstun: 0.3, blockstun: 0.3, guardDmg: 34, lift: 0, knockdown: false, meter: 0, hitstop: 0.06, heavyFx: true };
+const BLAST_MOVE = { label: 'SHADOW BLAST', dmg: 13, kb: 4.4, hitstun: 0.30, blockstun: 0.16, guardDmg: 34, lift: 3.2, knockdown: true, meter: 0, hitstop: 0.05, heavyFx: true };
+const BLAST_BLOCKED = { label: 'SHADOW BLAST', dmg: 13, kb: 4.0, hitstun: 0.20, blockstun: 0.16, guardDmg: 34, lift: 0, knockdown: false, meter: 0, hitstop: 0.04, heavyFx: true };
 
 function updateProjectiles(dt) {
   for (let i = projectiles.length - 1; i >= 0; i--) {
@@ -1132,40 +1151,40 @@ function updateCamera(realDt) {
   switch (G.state) {
     case 'menu': {
       const a = Math.sin(t * 0.085) * 0.3;
-      px = Math.sin(a) * 11.2; py = 1.95 + Math.sin(t * 0.13) * 0.12; pz = Math.cos(a) * 11.2;
-      lx = 0; ly = 1.5; lz = 0; k = 1.9; break;
+      px = Math.sin(a) * 9.9; py = 1.82 + Math.sin(t * 0.13) * 0.1; pz = Math.cos(a) * 9.9;
+      lx = 0; ly = 1.32; lz = 0; k = 1.9; break;
     }
     case 'tutorial': {
-      px = mid * 0.8; py = 1.82; pz = clamp(7.5 + sep * 0.4, 7.7, 10.8);
-      lx = mid * 0.86; ly = 1.22; lz = 0; k = 2.8; break;
+      px = mid * 0.8; py = 1.74; pz = clamp(6.8 + sep * 0.4, 7.0, 10.2);
+      lx = mid * 0.86; ly = 1.16; lz = 0; k = 2.8; break;
     }
     case 'roundIntro': {
       const p = clamp(G.intro.t / 0.92, 0, 1), e = easeOut(p);
-      px = lerp(mid + 5.6, mid * 0.9, e); py = lerp(1.0, 1.95, e); pz = lerp(4.9, clamp(8.0 + sep * 0.48, 8.3, 12.0), e);
-      lx = lerp(mid, mid * 0.9, e); ly = lerp(1.16, 1.2, e); lz = 0; k = 3.6; break;
+      px = lerp(mid + 5.6, mid * 0.9, e); py = lerp(1.0, 1.8, e); pz = lerp(4.9, clamp(6.7 + sep * 0.46, 7.0, 10.8), e);
+      lx = lerp(mid, mid * 0.9, e); ly = lerp(1.16, 1.16, e); lz = 0; k = 3.6; break;
     }
     case 'ko': case 'matchEnd': {
-      let fx0 = mid * 0.9, fz = 7.0, fy = 1.55, lyy = 1.05;
+      let fx0 = mid * 0.9, fz = 6.4, fy = 1.45, lyy = 1.0;
       if (G.ko && G.ko.loser) {
         const lf = G.ko.loser === 1 ? F1 : F2;
-        fx0 = clamp(lf.x * 0.8, -3.4, 3.4); fz = 6.7; lyy = 1.0;
+        fx0 = clamp(lf.x * 0.8, -3.4, 3.4); fz = 6.1; lyy = 0.96;
       }
       px = fx0; py = fy; pz = fz; lx = fx0; ly = lyy; lz = 0; k = G.state === 'ko' ? 2.8 : 2.0; break;
     }
     case 'results': {
       const a = Math.sin(t * 0.16) * 0.42;
-      px = mid * 0.5 + Math.sin(a) * 9.7; py = 2.0; pz = Math.cos(a) * 9.7;
-      lx = mid * 0.5; ly = 1.25; lz = 0; k = 1.7; break;
+      px = mid * 0.5 + Math.sin(a) * 8.8; py = 1.85; pz = Math.cos(a) * 8.8;
+      lx = mid * 0.5; ly = 1.18; lz = 0; k = 1.7; break;
     }
     case 'loading': {
-      px = 0; py = 2.0; pz = 11.2; lx = 0; ly = 1.45; lz = 0; k = 2;
+      px = 0; py = 1.9; pz = 10.2; lx = 0; ly = 1.35; lz = 0; k = 2;
       px = lerp(px, camPos.x, 1); py = lerp(py, camPos.y, 1); pz = lerp(pz, camPos.z, 1);
       lx = lerp(lx, camLook.x, 1); ly = lerp(ly, camLook.y, 1); lz = lerp(lz, camLook.z, 1);
       break;
     }
-    default: { // fight
-      px = mid * 0.9; py = 1.95; pz = clamp(8.0 + sep * 0.48, 8.3, 12.0);
-      lx = mid * 0.9; ly = 1.2; lz = 0; k = 3.0;
+    default: { // fight — closer framing so the modelled detail carries the scene
+      px = mid * 0.9; py = 1.8; pz = clamp(6.7 + sep * 0.46, 7.0, 10.8);
+      lx = mid * 0.9; ly = 1.16; lz = 0; k = 3.0;
     }
   }
   const a = 1 - Math.exp(-k * realDt);
@@ -1190,6 +1209,48 @@ function updateCamera(realDt) {
   arena.camera.lookAt(_look);
 }
 
+function qualityTargetLevel() {
+  if (qualityMode === 'auto') return arena && arena.weakGpu ? 2 : 0;
+  return QUALITY_LEVEL[qualityMode] ?? 0;
+}
+
+function syncQualityButton() {
+  if (!el.btnQuality) return;
+  const tier = arena ? Math.max(0, Math.min(2, arena._perfLevel | 0)) : qualityTargetLevel();
+  const auto = qualityMode === 'auto';
+  const label = `GRAPHICS: ${auto ? 'AUTO · ' + QUALITY_LABEL[['full', 'reduced', 'light'][tier]] : QUALITY_LABEL[qualityMode]}`;
+  if (el.btnQuality.textContent !== label) el.btnQuality.textContent = label;
+  const title = `${QUALITY_NOTES[qualityMode]} Click to cycle Auto → Full → Reduced → Light (G).`;
+  if (el.btnQuality.title !== title) el.btnQuality.title = title;
+  el.btnQuality.setAttribute('aria-label', title);
+}
+
+function setQualityMode(mode, opts = {}) {
+  if (!QUALITY_MODES.includes(mode)) mode = 'auto';
+  qualityMode = mode;
+  try {
+    if (mode === 'auto') localStorage.removeItem('taddowclash.quality');
+    else localStorage.setItem('taddowclash.quality', mode);
+  } catch (e) { /* storage can be blocked on file:// or private mode */ }
+  const level = qualityTargetLevel();
+  if (arena) {
+    G.__lockPerf = mode !== 'auto';
+    perf.level = level; perf.good = 0; perf.warm = 0; perf.t = 0; perf.frames = 0;
+    arena.setPerfLevel(level, true);
+  }
+  syncQualityButton();
+  if (!opts.silent) {
+    const tier = QUALITY_LABEL[['full', 'reduced', 'light'][level]];
+    toast(mode === 'auto' ? `GRAPHICS: AUTO (${tier})` : QUALITY_NOTES[mode], 3200);
+  }
+}
+
+function cycleQualityMode() {
+  const i = QUALITY_MODES.indexOf(qualityMode);
+  setQualityMode(QUALITY_MODES[(i + 1) % QUALITY_MODES.length]);
+  try { if (audio && audio.click) audio.click(); } catch (e) { /* ignore */ }
+}
+
 function trackPerf(realDt, tick = true) {
   if (G.__lockPerf || G.manual || !tick) return;
   const raw = perf.raw || realDt;
@@ -1200,12 +1261,29 @@ function trackPerf(realDt, tick = true) {
   if (perf.t >= 0.9) {
     const fps = perf.frames / perf.t;
     perf.t = 0; perf.frames = 0; perf.fps = Math.round(fps);
-    if (fps < 16 && perf.level < 2) { perf.level = 2; arena.setPerfLevel(2); perf.warm = 0.35; perf.good = 0; }
-    else if (fps < 29 && perf.level < 2) { perf.level++; arena.setPerfLevel(perf.level); perf.warm = 0.35; perf.good = 0; }
-    else if (fps < 45 && perf.level < 1) { perf.level = 1; arena.setPerfLevel(1); perf.warm = 0.35; perf.good = 0; }
+    const stepTo = (lvl) => {
+      perf.level = lvl; arena.setPerfLevel(lvl); perf.warm = 0.35; perf.good = 0; syncQualityButton();
+    };
+    // weak-GPU path: tune the render resolution toward a steady frame rate instead of
+    // sitting at a fixed blurry scale (climbs when there is headroom, backs off under load)
+    if (perf.level === 2) {
+      const cur = arena._l2Scale || 0.58;
+      if (fps < 27 && cur > 0.43) { arena.setL2Sharpness(cur - 0.05); perf.good = 0; }
+      else if (fps > 42 && cur < 0.82) {
+        perf.good = (perf.good || 0) + 1;
+        if (perf.good >= 3) { arena.setL2Sharpness(cur + 0.04); perf.good = 0; }
+      } else if (fps > 57 && cur >= 0.82) {
+        perf.good = (perf.good || 0) + 1;
+        if (perf.good >= 4) stepTo(1);
+      } else perf.good = 0;
+      return;
+    }
+    if (fps < 16 && perf.level < 2) stepTo(2);
+    else if (fps < 29 && perf.level < 2) stepTo(perf.level + 1);
+    else if (fps < 45 && perf.level < 1) stepTo(1);
     else if (fps > 57 && perf.level > 0) {
       perf.good = (perf.good || 0) + 1;
-      if (perf.good >= 4) { perf.level--; arena.setPerfLevel(perf.level); perf.warm = 0.35; perf.good = 0; }
+      if (perf.good >= 4) stepTo(perf.level - 1);
     } else perf.good = 0;
   }
 }
@@ -1402,6 +1480,7 @@ function onKey(code) {
     else if (code === 'ArrowUp') cycleMode(-1);
     else if (code === 'Enter' || code === 'NumpadEnter') { audio.confirm(); startChosen(selectedMode); }
     else if (code === 'KeyM') toggleSound();
+    else if (code === 'KeyG') cycleQualityMode();
     return;
   }
   if (G.paused) {
@@ -1430,6 +1509,7 @@ function wireUi() {
   el.startSingle.addEventListener('click', () => { soundInit(); startChosen('single'); });
   el.startMulti.addEventListener('click', () => { soundInit(); startChosen('multi'); });
   el.startTraining.addEventListener('click', () => { soundInit(); startChosen('training'); });
+  el.btnQuality.addEventListener('click', () => { soundInit(); cycleQualityMode(); });
   el.btnSound.addEventListener('click', toggleSound);
   el.btnFull.addEventListener('click', () => { soundInit(); audio.click(); toggleFullscreen(); });
   el.btnResume.addEventListener('click', () => { try { audio.click(); } catch (e) { /* ignore */ } togglePause(false); });
@@ -1546,7 +1626,7 @@ async function init() {
   mark('arena');
   fx = new FX(arena.scene, arena.tex);
   audio = new AudioEngine();
-  try { if (localStorage.getItem('shadowclash.muted') === '1') audio.setMuted(true); } catch (e) { /* ignore */ }
+  try { if (localStorage.getItem('taddowclash.muted') === '1') audio.setMuted(true); } catch (e) { /* ignore */ }
   syncSoundBtn();
 
   const mk = (kind) => createFighterModel(kind, arena.tex);
@@ -1563,9 +1643,12 @@ async function init() {
   input.onKey = onKey;
   input.onStatus(onPhoneStatus);
   input.onFeed = () => updatePadStatus();
-  // start at the quality level the GPU can handle
-  perf.level = arena._perfLevel || 0;
-  perf.good = 0; perf.warm = 0; perf.t = 0; perf.frames = 0; perf.raw = 1 / 60;
+  // start at the saved/suggested quality tier and lock it if the player chose one
+  try {
+    const savedQ = localStorage.getItem('taddowclash.quality');
+    if (QUALITY_MODES.includes(savedQ)) qualityMode = savedQ;
+  } catch (e) { /* storage can be blocked */ }
+  setQualityMode(qualityMode, { silent: true });
 
   setDots();
   applyModeLabels();
@@ -1594,6 +1677,7 @@ async function init() {
   // debug / automation hooks
   window.__game = {
     G, input, arena, audio, fx, robotAI, perf,
+    get qualityMode() { return qualityMode; }, setQualityMode,
     get F1() { return F1; }, get F2() { return F2; }, get ROBOT() { return ROBOT; }, get ONI() { return ONI; },
     get projectiles() { return projectiles; },
     start: (mode, opts) => startGame(mode || 'single', opts || {}),
@@ -1625,7 +1709,7 @@ async function init() {
 // fail-safe boot
 // ---------------------------------------------------------------------
 function bootFail(err) {
-  console.error('[Shadow Clash] boot failed', err);
+  console.error('[Taddow Clash] boot failed', err);
   const box = $('loading');
   if (box) {
     box.classList.remove('hidden', 'out');

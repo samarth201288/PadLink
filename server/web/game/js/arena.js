@@ -1,5 +1,5 @@
 // =====================================================================
-// Shadow Clash — moonlit arena, lighting, atmosphere and post-processing
+// Taddow Clash — moonlit arena, lighting, atmosphere and post-processing
 // =====================================================================
 import * as THREE from 'three';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -9,6 +9,7 @@ import {
   makePetalTexture, makeShockwaveTexture, makeMoonTexture, makeBannerTexture, makeShieldTexture,
   makePuffTexture, makeRuneRingTexture, makeWindowTexture,
   makeStoneTextures, makeNightHDRI, makeCityTextures, makeLeafTexture, makeGrassTexture, makeGradeLUT,
+  makeFighterFabric, makeFighterArmor, makeFighterPlating, makeFighterLeather,
 } from './textures.js';
 import { makeSSRPass, makeAtmospherePass, makeVaporPass, makeAnamorphicPass, makeGradePass } from './postfx.js';
 import { buildTerrain, buildCity, buildOcean, buildFoliage, buildParticleSims, terrainHeight } from './world.js';
@@ -95,6 +96,11 @@ export class Arena {
       moon: makeMoonTexture(),
       clothBump: makeClothBump(),
       metalRough: makeMetalRough(),
+      // shared fighter PBR sets (albedo + tangent normal + packed roughness/metalness)
+      fabric: makeFighterFabric(this.aniso),
+      armor: makeFighterArmor(this.aniso),
+      plating: makeFighterPlating(this.aniso),
+      leather: makeFighterLeather(this.aniso),
       shield: makeShieldTexture(),
       puff: makePuffTexture(),
       rune: makeRuneRingTexture(),
@@ -119,7 +125,9 @@ export class Arena {
 
   // Weak-GPU path: drop the IBL env map and collapse clearcoat / sheen materials
   // back to plain PBR so Intel integrated GPUs are not shading physical lobes on
-  // every pixel. Full levels restore the original values.
+  // every pixel. Fighter metals also trade some metalness for a diffuse response,
+  // because without an env map a fully metallic surface has nothing to reflect and
+  // renders nearly black. Full levels restore the original values.
   _applyPerfMaterials(level) {
     const lean = level === 2;
     this.scene.environment = lean ? null : (this._envTex || null);
@@ -129,18 +137,30 @@ export class Arena {
       if (!mat) return;
       const mats = Array.isArray(mat) ? mat : [mat];
       for (const m of mats) {
-        if (!m || !m.isMeshPhysicalMaterial) continue;
+        if (!m || !m.isMeshStandardMaterial) continue;
         let p = this._physMats.get(m);
         if (!p) {
-          p = { clearcoat: m.clearcoat, clearcoatRoughness: m.clearcoatRoughness, sheen: m.sheen, sheenRoughness: m.sheenRoughness, sheenColor: m.sheenColor ? m.sheenColor.clone() : null };
+          p = {
+            clearcoat: m.clearcoat, clearcoatRoughness: m.clearcoatRoughness, sheen: m.sheen, sheenRoughness: m.sheenRoughness,
+            sheenColor: m.sheenColor ? m.sheenColor.clone() : null, metalness: m.metalness, roughness: m.roughness,
+          };
           this._physMats.set(m, p);
         }
-        const cc = lean ? 0 : p.clearcoat, sh = lean ? 0 : p.sheen;
-        if (m.clearcoat !== cc || m.sheen !== sh) {
-          m.clearcoat = cc; m.sheen = sh;
-          if (!lean) { m.clearcoatRoughness = p.clearcoatRoughness; m.sheenRoughness = p.sheenRoughness; if (p.sheenColor) m.sheenColor.copy(p.sheenColor); }
-          m.needsUpdate = true;
+        let dirty = false;
+        if (m.isMeshPhysicalMaterial) {
+          const cc = lean ? 0 : p.clearcoat, sh = lean ? 0 : p.sheen;
+          if (m.clearcoat !== cc || m.sheen !== sh) {
+            m.clearcoat = cc; m.sheen = sh;
+            if (!lean) { m.clearcoatRoughness = p.clearcoatRoughness; m.sheenRoughness = p.sheenRoughness; if (p.sheenColor) m.sheenColor.copy(p.sheenColor); }
+            dirty = true;
+          }
         }
+        if (m.userData && m.userData.fighter) {
+          const met = lean ? p.metalness * 0.5 : p.metalness;
+          const rgh = lean ? Math.min(1, p.roughness * 1.06 + 0.04) : p.roughness;
+          if (Math.abs(m.metalness - met) > 1e-3 || Math.abs(m.roughness - rgh) > 1e-3) { m.metalness = met; m.roughness = rgh; dirty = true; }
+        }
+        if (dirty) m.needsUpdate = true;
       }
     });
   }
@@ -570,11 +590,12 @@ export class Arena {
   }
 
   _buildLights() {
-    // Low cold fill so bodies fall into shadow; the character comes from the
-    // crimson / cyan rim spots and the per-material Fresnel rim in models.js.
-    const hemi = new THREE.HemisphereLight(0x3f5cc0, 0x0a0c14, 0.38);
+    // Soft studio-style night lighting: a broad neutral-warm key and a cool sky
+    // fill model the PBR surfaces, a gentle moon casts wide-penumbra shadows, and
+    // the crimson / cyan rim spots only kiss the silhouette edges.
+    const hemi = new THREE.HemisphereLight(0x5c74c8, 0x161a26, 0.55);
     this.scene.add(hemi); this.hemi = hemi;
-    const moonLight = new THREE.DirectionalLight(0xa8c4ff, 2.2);
+    const moonLight = new THREE.DirectionalLight(0xb9ccff, 1.95);
     moonLight.position.set(-5.5, 11.5, 8);
     moonLight.target.position.set(0, 1.0, 0);
     moonLight.castShadow = true;
@@ -583,29 +604,32 @@ export class Arena {
     moonLight.shadow.camera.top = 8.5; moonLight.shadow.camera.bottom = -5.5;
     moonLight.shadow.camera.near = 1; moonLight.shadow.camera.far = 32;
     // variance shadow map: penumbra from a separable blur (radius + blurSamples)
-    moonLight.shadow.bias = -0.0006; moonLight.shadow.normalBias = 0.012; moonLight.shadow.radius = 4.5; moonLight.shadow.blurSamples = 12;
+    moonLight.shadow.bias = -0.0005; moonLight.shadow.normalBias = 0.02; moonLight.shadow.radius = 6; moonLight.shadow.blurSamples = 14;
     this.scene.add(moonLight, moonLight.target);
     this.moonLight = moonLight;
 
-    const warmKey = new THREE.SpotLight(0xff8f50, 140, 34, 0.6, 0.8, 2);
-    warmKey.position.set(6.5, 7.5, 7.5); warmKey.target.position.set(0, 1.15, 0); this.scene.add(warmKey, warmKey.target);
+    // broad soft key from camera-right: the main modelling light on faces, cloth folds and plating
+    const warmKey = new THREE.SpotLight(0xffd9b4, 120, 36, 0.78, 1.0, 1.8);
+    warmKey.position.set(5.8, 6.8, 7.8); warmKey.target.position.set(0, 1.15, 0); this.scene.add(warmKey, warmKey.target);
     this.warmKey = warmKey;
 
     // back rim lights: KAZE side burns crimson, RONIN/ONI side burns cyan.
-    // Tighter cones aimed at torso height so they edge the fighters without flooding the floor.
-    const rimR = new THREE.SpotLight(0xff4026, 190, 34, 0.5, 0.9, 2);
-    rimR.position.set(-7.5, 4.9, -6.5); rimR.target.position.set(-1.2, 1.5, 0); this.scene.add(rimR, rimR.target);
-    const rimB = new THREE.SpotLight(0x3a8cff, 210, 34, 0.5, 0.9, 2);
-    rimB.position.set(7.5, 4.9, -6.5); rimB.target.position.set(1.2, 1.5, 0); this.scene.add(rimB, rimB.target);
+    // Gentle, wide-penumbra cones aimed at torso height so they edge the fighters without flooding the floor.
+    const rimR = new THREE.SpotLight(0xff5a3a, 130, 34, 0.56, 1.0, 2);
+    rimR.position.set(-7.5, 4.9, -6.5); rimR.target.position.set(-1.2, 1.35, 0); this.scene.add(rimR, rimR.target);
+    const rimB = new THREE.SpotLight(0x4a94ff, 140, 34, 0.56, 1.0, 2);
+    rimB.position.set(7.5, 4.9, -6.5); rimB.target.position.set(1.2, 1.35, 0); this.scene.add(rimB, rimB.target);
     this.rimR = rimR; this.rimB = rimB;
 
-    // cheap directional stand-ins for the rim spots on the weak-GPU path (L2):
-    // same back-side directions, no cone/decay maths in the fragment shader.
-    const rimRD = new THREE.DirectionalLight(0xff4026, 1.2); rimRD.position.set(-7.5, 4.9, -6.5); rimRD.target.position.set(0, 1.4, 0); this.scene.add(rimRD, rimRD.target); rimRD.visible = false;
-    const rimBD = new THREE.DirectionalLight(0x3a8cff, 1.45); rimBD.position.set(7.5, 4.9, -6.5); rimBD.target.position.set(0, 1.4, 0); this.scene.add(rimBD, rimBD.target); rimBD.visible = false;
-    this.rimRD = rimRD; this.rimBD = rimBD;
+    // cheap directional stand-ins for the key and rim spots on the weak-GPU path (L2):
+    // same directions, no cone/decay maths in the fragment shader.
+    const keyD = new THREE.DirectionalLight(0xffd9b4, 1.25); keyD.position.set(5.8, 6.8, 7.8); keyD.target.position.set(0, 1.1, 0); this.scene.add(keyD, keyD.target); keyD.visible = false;
+    const rimRD = new THREE.DirectionalLight(0xff6a4a, 0.95); rimRD.position.set(-7.5, 4.9, -6.5); rimRD.target.position.set(0, 1.4, 0); this.scene.add(rimRD, rimRD.target); rimRD.visible = false;
+    const rimBD = new THREE.DirectionalLight(0x5a9cff, 1.05); rimBD.position.set(7.5, 4.9, -6.5); rimBD.target.position.set(0, 1.4, 0); this.scene.add(rimBD, rimBD.target); rimBD.visible = false;
+    this.keyD = keyD; this.rimRD = rimRD; this.rimBD = rimBD;
 
-    const fill = new THREE.DirectionalLight(0x6f8cf0, 0.22); fill.position.set(2, 4, 10); this.scene.add(fill);
+    // cool front fill opposite the key so shadowed sides keep their surface detail
+    const fill = new THREE.DirectionalLight(0x9fb2ff, 0.5); fill.position.set(-4.5, 3.2, 9.5); this.scene.add(fill);
     this.fill = fill;
 
     // floating petals & embers
@@ -883,48 +907,57 @@ export class Arena {
     if (W.ocean) W.ocean.uniforms.uFogDensity.value = level === 2 ? 0.0092 : 0.0072;
 
     if (level === 0) {
-      this.pixelRatio = Math.min(dpr, 1.5);
-      this.bloom.enabled = true; this.bloom.strength = 0.28; this.bloom.radius = 0.40; this.bloom.threshold = 0.96;
-      this.renderer.toneMappingExposure = 1.06;
+      this.pixelRatio = Math.min(dpr, 2.0);
+      this.bloom.enabled = true; this.bloom.strength = 0.3; this.bloom.radius = 0.45; this.bloom.threshold = 0.95;
+      this.renderer.toneMappingExposure = 1.12;
       this.renderer.shadowMap.enabled = true;
-      if (this.moonLight) { this.moonLight.castShadow = true; this._setShadowSize(2048); this.moonLight.shadow.radius = 4.5; this.moonLight.shadow.blurSamples = 12; }
+      if (this.moonLight) { this.moonLight.castShadow = true; this._setShadowSize(2048); this.moonLight.shadow.radius = 6; this.moonLight.shadow.blurSamples = 14; }
       set(this.hemi, true); set(this.moonLight, true); set(this.fill, true); set(this.warmKey, true); set(this.rimR, true); set(this.rimB, true);
-      set(this.rimRD, false); set(this.rimBD, false);
+      set(this.keyD, false); set(this.rimRD, false); set(this.rimBD, false);
       points.forEach((p) => set(p, true));
-      if (this.hemi) this.hemi.intensity = 0.38; if (this.moonLight) this.moonLight.intensity = 2.2; if (this.fill) this.fill.intensity = 0.22;
-      if (this.warmKey) this.warmKey.intensity = 140; if (this.rimR) this.rimR.intensity = 190; if (this.rimB) this.rimB.intensity = 210;
+      if (this.hemi) this.hemi.intensity = 0.58; if (this.moonLight) this.moonLight.intensity = 1.95; if (this.fill) this.fill.intensity = 0.5;
+      if (this.warmKey) this.warmKey.intensity = 120; if (this.rimR) this.rimR.intensity = 130; if (this.rimB) this.rimB.intensity = 140;
       this._setParticles(1);
     } else if (level === 1) {
-      this.pixelRatio = Math.min(dpr, 1.0);
-      this.bloom.enabled = true; this.bloom.strength = 0.24; this.bloom.radius = 0.36; this.bloom.threshold = 0.96;
-      this.renderer.toneMappingExposure = 1.06;
+      this.pixelRatio = Math.min(dpr, 1.25);
+      this.bloom.enabled = true; this.bloom.strength = 0.26; this.bloom.radius = 0.4; this.bloom.threshold = 0.95;
+      this.renderer.toneMappingExposure = 1.12;
       this.renderer.shadowMap.enabled = true;
-      if (this.moonLight) { this.moonLight.castShadow = true; this._setShadowSize(1024); this.moonLight.shadow.radius = 3.4; this.moonLight.shadow.blurSamples = 8; }
+      if (this.moonLight) { this.moonLight.castShadow = true; this._setShadowSize(2048); this.moonLight.shadow.radius = 5.5; this.moonLight.shadow.blurSamples = 12; }
       set(this.hemi, true); set(this.moonLight, true); set(this.fill, true); set(this.warmKey, true); set(this.rimR, true); set(this.rimB, true);
-      set(this.rimRD, false); set(this.rimBD, false);
+      set(this.keyD, false); set(this.rimRD, false); set(this.rimBD, false);
       points.forEach((p) => set(p, false));
-      if (this.hemi) this.hemi.intensity = 0.44; if (this.moonLight) this.moonLight.intensity = 2.25; if (this.fill) this.fill.intensity = 0.26;
-      if (this.warmKey) this.warmKey.intensity = 130; if (this.rimR) this.rimR.intensity = 180; if (this.rimB) this.rimB.intensity = 200;
+      if (this.hemi) this.hemi.intensity = 0.62; if (this.moonLight) this.moonLight.intensity = 1.95; if (this.fill) this.fill.intensity = 0.55;
+      if (this.warmKey) this.warmKey.intensity = 110; if (this.rimR) this.rimR.intensity = 120; if (this.rimB) this.rimB.intensity = 130;
       this._setParticles(0.72);
     } else {
-      // weak-GPU path: direct render, no post chain/shadows/point lights - but the coloured
-      // rim spots and Fresnel rims stay on so the night silhouette look survives.
-      this.pixelRatio = 0.46;
+      // weak-GPU path: direct render, no post chain/shadows/point lights - soft key + cool
+      // fill + gentle directional rims keep the forms readable and the PBR maps crisp.
+      if (!this._l2Scale) this._l2Scale = 0.58; // adaptive, see setL2Sharpness()
+      this.pixelRatio = this._l2Scale;
       this.bloom.enabled = false;
-      this.renderer.toneMappingExposure = 1.12;
+      this.renderer.toneMappingExposure = 1.18;
       this.renderer.shadowMap.enabled = false;
       if (this.moonLight) { this.moonLight.castShadow = false; this._setShadowSize(1024); this.moonLight.shadow.radius = 3.2; }
       set(this.hemi, true); set(this.moonLight, true); set(this.fill, true); set(this.warmKey, false); set(this.rimR, false); set(this.rimB, false);
-      set(this.rimRD, true); set(this.rimBD, true);
+      set(this.keyD, true); set(this.rimRD, true); set(this.rimBD, true);
       points.forEach((p) => set(p, false));
-      // no IBL env map on this path, so the hemisphere / fill lights carry the ambient lift
-      if (this.hemi) this.hemi.intensity = 0.9; if (this.moonLight) this.moonLight.intensity = 2.45; if (this.fill) this.fill.intensity = 0.42;
-      if (this.rimRD) this.rimRD.intensity = 1.2; if (this.rimBD) this.rimBD.intensity = 1.45;
+      // no IBL env map on this path, so the hemisphere / key / fill lights carry the modelling
+      if (this.hemi) this.hemi.intensity = 1.05; if (this.moonLight) this.moonLight.intensity = 2.1; if (this.fill) this.fill.intensity = 0.75;
+      if (this.keyD) this.keyD.intensity = 1.25; if (this.rimRD) this.rimRD.intensity = 0.95; if (this.rimBD) this.rimBD.intensity = 1.05;
       this._setParticles(0.52);
     }
     // cheap mist sprites replace the volumetric passes on the weak-GPU path
     if (this._mist) for (const m of this._mist) m.sp.visible = level === 2;
     this.resize();
+  }
+
+  /** Adaptive sharpness for the weak-GPU path: trades render resolution for frame rate. */
+  setL2Sharpness(scale) {
+    const s = Math.max(0.42, Math.min(0.82, Math.round(scale * 100) / 100));
+    if (Math.abs(s - (this._l2Scale || 0)) < 0.005) return;
+    this._l2Scale = s;
+    if (this._perfLevel === 2) { this.pixelRatio = s; this.resize(); }
   }
 
   _setShadowSize(n) {

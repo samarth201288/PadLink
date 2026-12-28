@@ -70,9 +70,9 @@ you touched last keeps taking control from the other.
 
 ---
 
-## 3. Shadow Clash — built-in fighting game
+## 3. Taddow Clash — built-in fighting game
 
-PadLink includes its own 3D fighting game, **Shadow Clash** — no console, no
+PadLink includes its own 3D fighting game, **Taddow Clash** — no console, no
 extra software, nothing to download. It uses the same phone controller page.
 
 **Start it:** run `start.bat`, then open **`http://127.0.0.1:8765/game`** on the
@@ -88,7 +88,7 @@ arena is built.
 | **Training** | 30-second guided drill (MOVE, JUMP, PUNCH, KICK, HEAVY, GUARD, SHADOW BLAST, DASH), then **endless free training** with RONIN-9 as a recovering sparring partner. | `3` |
 | **How to Play** | Move list, keyboard layouts, game modes and phone setup shown inside the game. | `4` |
 
-**Health and rounds:** both fighters have **200 HP**, and a round lasts **2:00**
+**Health and rounds:** both fighters have **300 HP**, and a round lasts **2:00**
 (shown as `m:ss` on the HUD).
 
 **Single Player rules**
@@ -115,7 +115,7 @@ arena is built.
   **RESTART DRILL** from the pause menu restarts free training.
 
 **Multiplayer rules**
-- Best of 3 rounds, 2:00 per round, 200 HP each. Win two rounds to take the match.
+- Best of 3 rounds, 2:00 per round, 300 HP each. Win two rounds to take the match.
 - If the clock hits 0:00, the healthier fighter wins the round (a perfect tie
   replays the round).
 
@@ -163,14 +163,14 @@ normal PadLink receiver for other games whenever the game tab is closed.
 | Punch / kick / heavy | `J` / `K` / `L` | `,` / `.` / `/` |
 | Shadow Blast / dash / guard | `I` / `Space` / `Left Shift` | `;` / `'` / `Right Shift` |
 
-Menu: `1`–`4` pick a mode, `Enter` starts, `Esc` pauses / goes back, `M` mutes.
+Menu: `1`-`4` pick a mode, `Enter` starts, `G` cycles graphics quality, `Esc` pauses / goes back, `M` mutes.
 On the results screen `Enter` is a rematch and `Esc` returns to the menu. As soon
 as a phone sends input for a player, that player's keyboard is ignored until the
 phone disconnects; the other player's keyboard keeps working.
 
 ### PC controllers (USB pads and 2.4 GHz dongle receivers)
 
-Shadow Clash also plays with real PC controllers plugged into the PC — wired
+Taddow Clash also plays with real PC controllers plugged into the PC — wired
 Xbox-style XInput pads and 2.4 GHz wireless pads whose USB receiver shows up in
 Windows as **Twin USB Joystick** (VID `0810:0001`, one receiver carrying two
 controllers). Phones and keyboards keep working exactly as before.
@@ -220,7 +220,7 @@ and use the IP address printed by `start.bat` (never type `127.0.0.1` on a phone
 
 ### Graphics, physics and feel
 
-Shadow Clash is rendered in real time with a modern cinematic pipeline. It runs
+Taddow Clash is rendered in real time with a modern cinematic pipeline. It runs
 fully in the browser and every asset is generated procedurally at load (no
 texture, HDRI or model downloads).
 
@@ -271,13 +271,35 @@ texture, HDRI or model downloads).
 - **Arena:** a dark wet-slate courtyard with an ember-gold rune ring (slowly
   rotating and breathing), tall braziers with fine ember flames, dim stone
   lanterns, crimson petals and drifting embers, soft bloom on the brightest
-  lights.
-- **Fighters:** rim-lit silhouettes — dark charcoal, crimson and indigo outfits
-  with a Fresnel edge glow (red for KAZE, cyan for RONIN-9) plus crimson and
-  blue back-rim spotlights, so they stand out against the night even at low
-  graphics quality. A charged shadow aura appears when the Shadow Blast meter
-  is full, scarves and headbands follow velocity, bodies lean while sprinting,
-  dashing, jumping and reeling from hits, and landings kick up heavier dust.
+  lights. The framing sits closer to the duel so the fighters fill more of the
+  screen.
+- **Fighters:** three detailed procedural models with seamless PBR texture sets
+  (albedo + tangent-space normal + packed roughness/metalness) shared across
+  them: woven twill cloth, hammered lacquered armour with brushed scratches and
+  pits, pebbled leather/rubber, and android plating with inset panel seams,
+  bolts and vents. Every material is tinted by the fighter palette, so KAZE
+  (crimson shinobi: hood, katana and wakizashi, abdominal lames, tabards,
+  respirator, scarves), ONI (azure oni-samurai: horned kabuto, fanged menpo,
+  sode, kanabo, war-cords) and RONIN-9 (android: reactor core, thrusters,
+  piston limbs, spiked pauldrons, plasma eyes, jaw grille) keep their colours
+  while showing real surface grain. Geometry is merged per material inside each
+  animated pivot, keeping fine detail cheap enough for weak GPUs.
+- **Lighting:** soft studio-style night setup — a broad neutral-warm key, cool
+  sky fill and wide-penumbra VSM moon shadows model the forms, while gentle
+  crimson and cyan rim spots plus a Fresnel edge glow only kiss the silhouettes
+  (red for KAZE, cyan for ONI/RONIN-9). A charged shadow aura appears when the
+  Shadow Blast meter is full, scarves and headbands follow velocity, bodies lean
+  while sprinting, dashing, jumping and reeling from hits, and landings kick up
+  heavier dust.
+- **Combat feel:** both fighters have 300 HP, and attack recovery, hitstun,
+  blockstun, hitstop and knockdown timers are kept short so exchanges never lock
+  one side out of the fight. Light hitstun ends before the attacker's next
+  attack can land, so a player who buffers a punch while stunned always gets a
+  counter-poke out of jab pressure; only the deliberate punch1 → punch2 →
+  punch3 chain and kick → heavy cancel link. Hits shove the defender away harder
+  than the attacker's lunge closes in, so poking pushes the fight apart, and
+  strikes that land on the same frame trade damage evenly instead of favouring
+  Player 1.
 - **Physics:** heavy knockbacks bounce fighters off the arena walls with sparks
   and camera shake; heavy hits and guard breaks push the camera in for impact.
 - **Low latency:** the game feed forwards phone input the instant a frame arrives
@@ -286,20 +308,28 @@ texture, HDRI or model downloads).
 
 ### Graphics quality
 
-Shadow Clash adapts automatically between three quality tiers and can move
-between them while you play:
+Taddow Clash adapts automatically between three quality tiers and can move
+between them while you play. The **GRAPHICS** button in the top menu bar (or
+`G` on the menu) cycles **Auto → Full → Reduced → Light**; the choice is saved
+in the browser. Pick **Full** to force the complete 16-effect pipeline on even
+if the GPU detection would normally start in Light mode (only recommended on a
+capable graphics card):
 
 | Tier | When it is used | What you get |
 | --- | --- | --- |
-| **Full** | Discrete or strong integrated graphics | Everything above: HDRI image-based lighting, planar ocean reflection, screen-space reflections, VSM soft shadows, 8-wave ocean, 12-slice volumetric clouds with aurora, ray-marched vapor, volumetric fog + god rays, anamorphic streaks, bloom and LUT colour grading. |
-| **Reduced** | Mid-range laptops | Same post-processing look with cheaper settings: 8 cloud slices, 6 ocean waves, no SSR, no planar reflection, 1024 shadows, fewer foliage/particles, fewer god-ray/vapor steps. |
-| **Light** | Weak or built-in graphics (Intel HD/UHD and similar) | Direct rendering without the post chain: reduced terrain, city and foliage density, 3-wave ocean, a single-layer cloud deck, the four-cheapest particle fields, bake-style lighting, directional rim lights and drifting mist sprites; no IBL env map, clearcoat or sheen. |
+| **Full** | Discrete or strong integrated graphics | Everything above: renders up to 2× device pixel ratio, HDRI image-based lighting, planar ocean reflection, screen-space reflections, 2048 VSM moon shadows with wide blur (radius 6, 14 samples), 8-wave ocean, 12-slice volumetric clouds with aurora, ray-marched vapor, volumetric fog + god rays, anamorphic streaks, bloom and LUT colour grading. |
+| **Reduced** | Mid-range laptops | Same post-processing look with cheaper settings: renders up to 1.25× pixel ratio, 8 cloud slices, 6 ocean waves, no SSR, no planar reflection, 2048 soft shadows (radius 5.5, 12 samples), fewer foliage/particles, fewer god-ray/vapor steps. |
+| **Light** | Weak or built-in graphics (Intel HD/UHD and similar) | Direct rendering without the post chain at an adaptive sharpness (0.58× pixel ratio by default, tuning between 0.42× and 0.82× live): reduced terrain, city and foliage density, 3-wave ocean, a single-layer cloud deck, the four-cheapest particle fields, drifting mist sprites and soft lighting from a neutral-warm key, cool fill, moon and gentle directional rims. No IBL env map, clearcoat or sheen; fighter metals trade some metalness for a readable diffuse response. All fighter PBR texture sets stay on. |
 
-On a weak GPU the game starts in Light mode, and if the frame rate drops it
-steps down automatically (and steps back up when there is headroom). The night
-look is built into the scene itself — dark PBR materials, sky, moon, scaled
-city skyline, silhouettes, Fresnel rims and fog — so the Light tier keeps the
-same mood at a fraction of the cost.
+On a weak GPU the game starts in Light mode and tunes its render resolution
+toward a steady frame rate (climbing when there is headroom and backing off
+under load); if the frame rate is still too low it steps down automatically,
+and steps back up when there is headroom. Auto mode keeps this adaptive
+governor active; choosing Full, Reduced or Light locks that tier until you
+return to Auto. The night look is built into the
+scene itself — dark PBR materials, sky, moon, scaled city skyline, silhouettes,
+soft key/fill lighting, Fresnel rims and fog — so the Light tier keeps the
+same mood with crisp character detail at a fraction of the cost.
 
 `http://127.0.0.1:8765/api/game/info` returns the phone, second-phone and game
 URLs for the current network. The game is fully self-contained (Three.js is
@@ -509,7 +539,7 @@ PadLink/
 │     │  ├─ app.js           touch + mouse handling, state streaming, reconnect
 │     │  ├─ manifest.json    "add to home screen" manifest (fullscreen, landscape)
 │     │  └─ icon.svg         home-screen app icon
-│     └─ game               Shadow Clash (served at /game, no build step)
+│     └─ game               Taddow Clash (served at /game, no build step)
 │        ├─ index.html       menus, HUD, tutorial card, results, how-to
 │        ├─ style.css        game UI styling
 │        ├─ vendor/          Three.js r160 (bundled locally, works offline)
@@ -521,8 +551,8 @@ PadLink/
 │           ├─ arena.js      shrine arena, sky / cloud shader, lighting, render frame pipeline, adaptive quality
 │           ├─ world.js      fractal terrain, procedural city, ocean spectrum + planar reflection, foliage, particle sims
 │           ├─ postfx.js     SSR, volumetric fog + god rays, ray-marched vapor, anamorphic lens, LUT grade passes
-│           ├─ models.js     procedural fighter models (KAZE, RONIN-9, ONI) with physical materials
-│           ├─ textures.js   procedural PBR textures, night HDRI, city atlas, foliage, colour-grading LUT
+│           ├─ models.js     procedural fighter models (KAZE, RONIN-9, ONI) with merged detail and PBR materials
+│           ├─ textures.js   procedural PBR textures (incl. fighter fabric/armor/plating/leather sets), night HDRI, city atlas, foliage, colour-grading LUT
 │           ├─ fx.js         hit sparks, trails, shockwaves
 │           └─ audio.js      procedural WebAudio music and sound effects
 └─ .venv                     Python environment (created by start.bat/setup.bat)
@@ -548,9 +578,9 @@ window) when you are done.
 
 ## 11. Credits and license
 
-- PadLink and Shadow Clash are released under the **MIT License** (see
+- PadLink and Taddow Clash are released under the **MIT License** (see
   [`LICENSE`](LICENSE)).
-- Shadow Clash bundles **Three.js r160** locally under
+- Taddow Clash bundles **Three.js r160** locally under
   `server/web/game/vendor/three` (MIT License, © three.js authors) so the game
   works with no internet connection.
 - Virtual Xbox 360 controller output uses the open-source **ViGEmBus** driver

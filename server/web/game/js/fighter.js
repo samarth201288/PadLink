@@ -1,5 +1,5 @@
 // =====================================================================
-// Shadow Clash — fighter state machine, moves and procedural animation
+// Taddow Clash — fighter state machine, moves and procedural animation
 // =====================================================================
 import * as THREE from 'three';
 
@@ -7,20 +7,29 @@ export const BLAST_COST = 35;
 export const ARENA_HALF = 4.55;
 export const PUSH_DIST = 0.86;
 export const GRAVITY = 18.5;
-export const MAX_HEALTH = 200;
+export const MAX_HEALTH = 300;
 
+// Recoil / fairness budget:
+// - light hitstun is shorter than the attacker's next attack can become active,
+//   so a defender who mashes a punch can always counter-poke out of jab pressure;
+// - only the intended punch1 -> punch2 -> punch3 chain (and kick -> heavy) links,
+//   because chain cancels start before the defender's stun ends;
+// - hits shove the defender away harder than the attacker's lunge closes in, so
+//   repeated pokes push the fight apart instead of pinning one side down;
+// - recovery, blockstun and hitstop stay short so both fighters return to neutral.
 export const MOVES = {
-  punch1: { label: 'JAB', startup: 0.065, active: 0.075, recovery: 0.14, reach: 1.34, dmg: 5, hitstun: 0.28, blockstun: 0.14, kb: 1.0, meter: 6, guardDmg: 8, hitstop: 0.04, lunge: 0.34, heavyFx: false, slash: null, next: { punch: 'punch2' } },
-  punch2: { label: 'CROSS', startup: 0.07, active: 0.075, recovery: 0.16, reach: 1.4, dmg: 6, hitstun: 0.3, blockstun: 0.15, kb: 1.0, meter: 7, guardDmg: 10, hitstop: 0.05, lunge: 0.38, heavyFx: false, slash: null, next: { punch: 'punch3', heavy: 'heavy' } },
-  punch3: { label: 'THREE-FANG', startup: 0.1, active: 0.09, recovery: 0.27, reach: 1.5, dmg: 9, hitstun: 0.45, blockstun: 0.2, kb: 4.2, meter: 10, guardDmg: 15, hitstop: 0.075, lunge: 0.5, heavyFx: false, slash: 'kick', slashY: 1.15, next: null },
-  kick: { label: 'CRESCENT KICK', startup: 0.13, active: 0.1, recovery: 0.25, reach: 1.72, dmg: 10, hitstun: 0.36, blockstun: 0.2, kb: 3.2, meter: 10, guardDmg: 16, hitstop: 0.07, lunge: 0.5, heavyFx: true, slash: 'kick', slashY: 1.15, next: { heavy: 'heavy' } },
-  sweep: { label: 'SWEEP', startup: 0.15, active: 0.1, recovery: 0.31, reach: 1.68, dmg: 8, hitstun: 0.5, blockstun: 0.2, kb: 2.3, lift: 2.7, knockdown: true, meter: 9, guardDmg: 14, hitstop: 0.07, lunge: 0.45, heavyFx: false, slash: 'kick', slashY: 0.45, next: null },
-  heavy: { label: 'SHADOW BREAKER', startup: 0.27, active: 0.11, recovery: 0.38, reach: 1.86, dmg: 17, hitstun: 0.6, blockstun: 0.28, kb: 5.2, lift: 4.9, knockdown: true, meter: 16, guardDmg: 36, hitstop: 0.105, lunge: 0.72, heavyFx: true, slash: 'heavy', slashY: 1.2, next: null },
-  airpunch: { label: 'AIR STRIKE', startup: 0.06, active: 0.1, recovery: 0.13, reach: 1.32, dmg: 6, hitstun: 0.3, blockstun: 0.16, kb: 1.6, meter: 7, guardDmg: 9, hitstop: 0.045, lunge: 0, air: true, heavyFx: false, slash: 'punch', slashY: 0.3, next: null },
-  airkick: { label: 'DIVE KICK', startup: 0.09, active: 0.2, recovery: 0.14, reach: 1.62, dmg: 9, hitstun: 0.36, blockstun: 0.2, kb: 2.6, meter: 10, guardDmg: 14, hitstop: 0.06, lunge: 0, air: true, heavyFx: true, slash: 'kick', slashY: 0.25, next: null },
-  palm: { label: 'SHADOW PALM', startup: 0.11, active: 0.08, recovery: 0.24, reach: 1.58, dmg: 5, hitstun: 0.34, blockstun: 0.16, kb: 3.4, meter: 5, guardDmg: 12, hitstop: 0.055, lunge: 0.45, heavyFx: false, slash: 'punch', slashY: 1.15, sfx: 'palm', next: null },
-  blast: { label: 'SHADOW BLAST', startup: 0.24, active: 0.04, recovery: 0.34, reach: 0, dmg: 0, meter: 0, projectile: true, next: null },
+  punch1: { label: 'JAB', startup: 0.065, active: 0.075, recovery: 0.10, reach: 1.34, dmg: 5, hitstun: 0.15, blockstun: 0.10, kb: 2.2, meter: 6, guardDmg: 8, hitstop: 0.022, lunge: 0.24, heavyFx: false, slash: null, next: { punch: 'punch2' } },
+  punch2: { label: 'CROSS', startup: 0.07, active: 0.075, recovery: 0.11, reach: 1.4, dmg: 6, hitstun: 0.20, blockstun: 0.10, kb: 2.3, meter: 7, guardDmg: 10, hitstop: 0.028, lunge: 0.26, heavyFx: false, slash: null, next: { punch: 'punch3', heavy: 'heavy' } },
+  punch3: { label: 'THREE-FANG', startup: 0.1, active: 0.09, recovery: 0.18, reach: 1.5, dmg: 9, hitstun: 0.20, blockstun: 0.13, kb: 3.8, meter: 10, guardDmg: 15, hitstop: 0.045, lunge: 0.4, heavyFx: false, slash: 'kick', slashY: 1.15, next: null },
+  kick: { label: 'CRESCENT KICK', startup: 0.13, active: 0.1, recovery: 0.17, reach: 1.72, dmg: 10, hitstun: 0.22, blockstun: 0.13, kb: 3.2, meter: 10, guardDmg: 16, hitstop: 0.04, lunge: 0.4, heavyFx: true, slash: 'kick', slashY: 1.15, next: { heavy: 'heavy' } },
+  sweep: { label: 'SWEEP', startup: 0.15, active: 0.1, recovery: 0.22, reach: 1.68, dmg: 8, hitstun: 0.34, blockstun: 0.14, kb: 2.4, lift: 2.7, knockdown: true, meter: 9, guardDmg: 14, hitstop: 0.045, lunge: 0.38, heavyFx: false, slash: 'kick', slashY: 0.45, next: null },
+  heavy: { label: 'SHADOW BREAKER', startup: 0.27, active: 0.11, recovery: 0.28, reach: 1.86, dmg: 17, hitstun: 0.42, blockstun: 0.18, kb: 4.6, lift: 4.9, knockdown: true, meter: 16, guardDmg: 36, hitstop: 0.06, lunge: 0.62, heavyFx: true, slash: 'heavy', slashY: 1.2, next: null },
+  airpunch: { label: 'AIR STRIKE', startup: 0.06, active: 0.1, recovery: 0.08, reach: 1.32, dmg: 6, hitstun: 0.18, blockstun: 0.10, kb: 2.2, meter: 7, guardDmg: 9, hitstop: 0.026, lunge: 0, air: true, heavyFx: false, slash: 'punch', slashY: 0.3, next: null },
+  airkick: { label: 'DIVE KICK', startup: 0.09, active: 0.2, recovery: 0.09, reach: 1.62, dmg: 9, hitstun: 0.22, blockstun: 0.13, kb: 2.6, meter: 10, guardDmg: 14, hitstop: 0.036, lunge: 0, air: true, heavyFx: true, slash: 'kick', slashY: 0.25, next: null },
+  palm: { label: 'SHADOW PALM', startup: 0.11, active: 0.08, recovery: 0.16, reach: 1.58, dmg: 5, hitstun: 0.20, blockstun: 0.11, kb: 3.4, meter: 5, guardDmg: 12, hitstop: 0.034, lunge: 0.35, heavyFx: false, slash: 'punch', slashY: 1.15, sfx: 'palm', next: null },
+  blast: { label: 'SHADOW BLAST', startup: 0.24, active: 0.04, recovery: 0.26, reach: 0, dmg: 0, meter: 0, projectile: true, next: null },
 };
+const KNOCKDOWN_TIME = 0.48, GETUP_TIME = 0.24, GUARDBREAK_TIME = 0.78;
 
 const NEUTRAL = {
   hipY: -0.06, hipZ: 0, torsoX: 0.08, torsoY: 0.12, torsoZ: 0, headX: -0.04, headY: -0.1,
@@ -267,7 +276,7 @@ export class Fighter {
       this.velY = dead ? Math.max(3.6, move.lift || 0) : (move.lift || 2.8);
       this.velX = dir * (move.kb * 0.95 + (dead ? 1.1 : 0));
       this.y = Math.max(this.y, 0.02); this.grounded = false;
-      this.knockdownTimer = dead ? 9999 : 0.7;
+      this.knockdownTimer = dead ? 9999 : KNOCKDOWN_TIME;
       this.invuln = dead ? 0.05 : 0.22;
       if (dead) this.koFromChip = false;
     } else {
@@ -289,7 +298,7 @@ export class Fighter {
       return { dead: true, guardBreak: false, damage: chip };
     }
     if (this.guard <= 0) {
-      this.guard = 42; this.state = 'guardbreak'; this.guardTimer = 1.05; this.velX = dir * 1.7; this.invuln = 0;
+      this.guard = 42; this.state = 'guardbreak'; this.guardTimer = GUARDBREAK_TIME; this.velX = dir * 1.7; this.invuln = 0;
       return { dead: false, guardBreak: true, damage: chip };
     }
     this.state = 'blockstun'; this.blockstunTimer = move.blockstun; this.hitTimer = 0; this.invuln = 0;
@@ -344,7 +353,7 @@ export class Fighter {
         if (this.getupTimer <= 0) { this.state = 'idle'; this.invuln = Math.max(this.invuln, 0.12); this.fallAngle = 0; }
         break;
       case 'knockdown':
-        if (this.grounded) { this.knockdownTimer -= dt; if (this.knockdownTimer <= 0) { this.state = 'getup'; this.getupTimer = 0.36; this.invuln = 0.1; } }
+        if (this.grounded) { this.knockdownTimer -= dt; if (this.knockdownTimer <= 0) { this.state = 'getup'; this.getupTimer = GETUP_TIME; this.invuln = 0.1; } }
         break;
       case 'block':
         if (!this.input || !this.input.guard) this.state = 'idle';
@@ -464,7 +473,7 @@ export class Fighter {
       this.state = 'idle'; this.move = null; this.velX = 0; if (ctx) { ctx.audio.land(); ctx.fx.spawnJumpDust(this.x, 0); if (ctx.arena && impact > 4.2) ctx.arena.addPuff(this.x, 0.22, 0.3, 0xaab3c6, 0.85 * dustK, 0.3); }
     } else if (this.state === 'knockdown' || this.state === 'ko') {
       this.velX *= 0.22; if (!this._landedOnce) { this._landedOnce = true; if (ctx) { ctx.audio.land(); ctx.fx.spawnJumpDust(this.x, 0, 0x8c93a8); ctx.arena.addPuff(this.x, 0.25, 0.3, 0x8a8f9e, 1.2 * dustK, 0.38); if (impact > 6.5) ctx.arena.addPuff(this.x, 0.35, 0.34, 0x9aa4b8, 0.8 * dustK, 0.28); } }
-      if (this.state === 'knockdown') this.knockdownTimer = 0.7;
+      if (this.state === 'knockdown') this.knockdownTimer = KNOCKDOWN_TIME;
     }
   }
 
@@ -587,7 +596,7 @@ export class Fighter {
       if (this.grounded) fallTarget = -Math.PI / 2 * 0.95;
       else fallTarget = -clamp(0.5 + (0.9 - this.velY * 0.12), 0.5, 1.45);
     } else if (st === 'getup') {
-      fallTarget = -Math.PI / 2 * 0.95 * clamp(this.getupTimer / 0.36, 0, 1);
+      fallTarget = -Math.PI / 2 * 0.95 * clamp(this.getupTimer / GETUP_TIME, 0, 1);
     }
     const fk = 1 - Math.exp(-(this.grounded && (st === 'getup' || st === 'knockdown' || st === 'ko') ? 12 : 9) * dt);
     this.fallAngle += (fallTarget - this.fallAngle) * fk;

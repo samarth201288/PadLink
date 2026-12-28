@@ -1,5 +1,5 @@
 // =====================================================================
-// Shadow Clash — cinematic post-processing passes
+// Taddow Clash — cinematic post-processing passes
 //   SSR (wet-stone screen-space reflections), Atmosphere (volumetric height
 //   fog + crepuscular god rays), Vapor (ray-marched arena steam), Anamorphic
 //   lens streaks, and color grading through a 3D LUT (16^3 stored 256x16).

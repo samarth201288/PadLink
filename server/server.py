@@ -214,7 +214,7 @@ class Receiver:
 
 
 # ---------------------------------------------------------------------------
-# Game feed: live controller state for the built-in Shadow Clash game
+# Game feed: live controller state for the built-in Taddow Clash game
 # ---------------------------------------------------------------------------
 class GameHub:
     """Fans phone input out to browser game pages (``/ws/game``).
@@ -653,7 +653,7 @@ async def api_game_info(request: web.Request) -> web.Response:
 
 
 async def api_game_qr(request: web.Request) -> web.Response:
-    """SVG QR code for a phone-controller URL, shown in the Shadow Clash lobby."""
+    """SVG QR code for a phone-controller URL, shown in the Taddow Clash lobby."""
     data = (request.query.get("u") or "").strip()
     if not data or len(data) > 200 or any(ord(ch) < 32 for ch in data):
         raise web.HTTPBadRequest(text="missing or invalid url")
