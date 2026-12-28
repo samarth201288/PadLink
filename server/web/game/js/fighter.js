@@ -641,6 +641,11 @@ export class Fighter {
       }
     }
 
+    // glowing eyes / vents / reactor coil pulse gently, and flare on hit
+    for (const gm of (this.model.glowMats || [])) {
+      gm.mat.emissiveIntensity = gm.base * (st === 'ko' ? 0.3 : (1 + Math.sin(t * gm.speed + this.seed) * gm.amp) * (1 + this.flash * 1.6));
+    }
+
     // flash on hit
     for (const fm of this.model.flashMats) {
       if (this.flash > 0.01) {
