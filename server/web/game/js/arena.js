@@ -1,5 +1,5 @@
 // =====================================================================
-// Taddow Clash — moonlit arena, lighting, atmosphere and post-processing
+// Shadow Clash — moonlit arena, lighting, atmosphere and post-processing
 // =====================================================================
 import * as THREE from 'three';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';

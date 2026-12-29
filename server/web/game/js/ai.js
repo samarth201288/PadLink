@@ -1,5 +1,5 @@
 // =====================================================================
-// Taddow Clash — RONIN-9 combat AI (outputs controller-like input)
+// Shadow Clash — RONIN-9 combat AI (outputs controller-like input)
 // =====================================================================
 import { BLAST_COST } from './fighter.js';
 

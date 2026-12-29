@@ -1,5 +1,5 @@
 // =====================================================================
-// Taddow Clash — game orchestrator (modes, tutorial, rounds, HUD, camera)
+// Shadow Clash — game orchestrator (modes, tutorial, rounds, HUD, camera)
 // =====================================================================
 import * as THREE from 'three';
 import { Arena } from './arena.js';
@@ -204,7 +204,7 @@ function toggleSound() {
   soundInit();
   const muted = !audio.muted;
   audio.setMuted(muted);
-  try { localStorage.setItem('taddowclash.muted', muted ? '1' : '0'); } catch (e) { /* ignore */ }
+  try { localStorage.setItem('shadowclash.muted', muted ? '1' : '0'); } catch (e) { /* ignore */ }
   syncSoundBtn();
   if (!muted) audio.click();
   toast(muted ? 'Sound muted' : 'Sound on', 1200);
@@ -1229,8 +1229,8 @@ function setQualityMode(mode, opts = {}) {
   if (!QUALITY_MODES.includes(mode)) mode = 'auto';
   qualityMode = mode;
   try {
-    if (mode === 'auto') localStorage.removeItem('taddowclash.quality');
-    else localStorage.setItem('taddowclash.quality', mode);
+    if (mode === 'auto') localStorage.removeItem('shadowclash.quality');
+    else localStorage.setItem('shadowclash.quality', mode);
   } catch (e) { /* storage can be blocked on file:// or private mode */ }
   const level = qualityTargetLevel();
   if (arena) {
@@ -1626,7 +1626,7 @@ async function init() {
   mark('arena');
   fx = new FX(arena.scene, arena.tex);
   audio = new AudioEngine();
-  try { if (localStorage.getItem('taddowclash.muted') === '1') audio.setMuted(true); } catch (e) { /* ignore */ }
+  try { if (localStorage.getItem('shadowclash.muted') === '1') audio.setMuted(true); } catch (e) { /* ignore */ }
   syncSoundBtn();
 
   const mk = (kind) => createFighterModel(kind, arena.tex);
@@ -1645,7 +1645,7 @@ async function init() {
   input.onFeed = () => updatePadStatus();
   // start at the saved/suggested quality tier and lock it if the player chose one
   try {
-    const savedQ = localStorage.getItem('taddowclash.quality');
+    const savedQ = localStorage.getItem('shadowclash.quality');
     if (QUALITY_MODES.includes(savedQ)) qualityMode = savedQ;
   } catch (e) { /* storage can be blocked */ }
   setQualityMode(qualityMode, { silent: true });
@@ -1709,7 +1709,7 @@ async function init() {
 // fail-safe boot
 // ---------------------------------------------------------------------
 function bootFail(err) {
-  console.error('[Taddow Clash] boot failed', err);
+  console.error('[Shadow Clash] boot failed', err);
   const box = $('loading');
   if (box) {
     box.classList.remove('hidden', 'out');

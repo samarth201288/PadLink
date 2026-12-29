@@ -1,5 +1,5 @@
 // =====================================================================
-// Taddow Clash — transient visual effects (sparks, arcs, shockwaves)
+// Shadow Clash — transient visual effects (sparks, arcs, shockwaves)
 // =====================================================================
 import * as THREE from 'three';
 

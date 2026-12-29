@@ -1,5 +1,5 @@
 // =====================================================================
-// Taddow Clash — fighter state machine, moves and procedural animation
+// Shadow Clash — fighter state machine, moves and procedural animation
 // =====================================================================
 import * as THREE from 'three';
 

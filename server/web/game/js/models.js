@@ -1,5 +1,5 @@
 // =====================================================================
-// Taddow Clash — fighter models (procedural humanoid rigs)
+// Shadow Clash — fighter models (procedural humanoid rigs)
 //   KAZE    — crimson shinobi (hood, katana, tabards, waist sashes)
 //   ONI     — azure oni samurai (horned kabuto, fanged menpo, sode, kanabo)
 //   RONIN-9 — combat android (reactor core, thrusters, pistons, plasma eyes)

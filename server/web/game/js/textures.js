@@ -1,5 +1,5 @@
 // =====================================================================
-// Taddow Clash — procedural textures (PBR maps, sprites, banners)
+// Shadow Clash — procedural textures (PBR maps, sprites, banners)
 // =====================================================================
 import * as THREE from 'three';
 

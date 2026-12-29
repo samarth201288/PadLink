@@ -70,9 +70,9 @@ you touched last keeps taking control from the other.
 
 ---
 
-## 3. Taddow Clash — built-in fighting game
+## 3. Shadow Clash — built-in fighting game
 
-PadLink includes its own 3D fighting game, **Taddow Clash** — no console, no
+PadLink includes its own 3D fighting game, **Shadow Clash** — no console, no
 extra software, nothing to download. It uses the same phone controller page.
 
 **Start it:** run `start.bat`, then open **`http://127.0.0.1:8765/game`** on the
@@ -170,7 +170,7 @@ phone disconnects; the other player's keyboard keeps working.
 
 ### PC controllers (USB pads and 2.4 GHz dongle receivers)
 
-Taddow Clash also plays with real PC controllers plugged into the PC — wired
+Shadow Clash also plays with real PC controllers plugged into the PC — wired
 Xbox-style XInput pads and 2.4 GHz wireless pads whose USB receiver shows up in
 Windows as **Twin USB Joystick** (VID `0810:0001`, one receiver carrying two
 controllers). Phones and keyboards keep working exactly as before.
@@ -220,7 +220,7 @@ and use the IP address printed by `start.bat` (never type `127.0.0.1` on a phone
 
 ### Graphics, physics and feel
 
-Taddow Clash is rendered in real time with a modern cinematic pipeline. It runs
+Shadow Clash is rendered in real time with a modern cinematic pipeline. It runs
 fully in the browser and every asset is generated procedurally at load (no
 texture, HDRI or model downloads).
 
@@ -308,7 +308,7 @@ texture, HDRI or model downloads).
 
 ### Graphics quality
 
-Taddow Clash adapts automatically between three quality tiers and can move
+Shadow Clash adapts automatically between three quality tiers and can move
 between them while you play. The **GRAPHICS** button in the top menu bar (or
 `G` on the menu) cycles **Auto → Full → Reduced → Light**; the choice is saved
 in the browser. Pick **Full** to force the complete 16-effect pipeline on even
@@ -539,7 +539,7 @@ PadLink/
 │     │  ├─ app.js           touch + mouse handling, state streaming, reconnect
 │     │  ├─ manifest.json    "add to home screen" manifest (fullscreen, landscape)
 │     │  └─ icon.svg         home-screen app icon
-│     └─ game               Taddow Clash (served at /game, no build step)
+│     └─ game               Shadow Clash (served at /game, no build step)
 │        ├─ index.html       menus, HUD, tutorial card, results, how-to
 │        ├─ style.css        game UI styling
 │        ├─ vendor/          Three.js r160 (bundled locally, works offline)
@@ -578,9 +578,9 @@ window) when you are done.
 
 ## 11. Credits and license
 
-- PadLink and Taddow Clash are released under the **MIT License** (see
+- PadLink and Shadow Clash are released under the **MIT License** (see
   [`LICENSE`](LICENSE)).
-- Taddow Clash bundles **Three.js r160** locally under
+- Shadow Clash bundles **Three.js r160** locally under
   `server/web/game/vendor/three` (MIT License, © three.js authors) so the game
   works with no internet connection.
 - Virtual Xbox 360 controller output uses the open-source **ViGEmBus** driver
